@@ -90,6 +90,19 @@ def case_execution_count_subquery(db: Session):
     )
 
 
+def execution_count_bounds(
+    db: Session, min_executions: int | None, max_executions: int | None
+) -> list[ColumnElement[bool]]:
+    """Predicates bounding each case's total execution count."""
+    execution_count = case_execution_count_subquery(db)
+    bounds: list[ColumnElement[bool]] = []
+    if min_executions is not None:
+        bounds.append(execution_count >= min_executions)
+    if max_executions is not None:
+        bounds.append(execution_count <= max_executions)
+    return bounds
+
+
 def completed_execution_summary_subquery(db: Session):
     """Rank completed runs by actual activity, never audit timestamps."""
     latest_run_activity = func.coalesce(
@@ -457,7 +470,7 @@ def filtered_cases_for_facets(db: Session, filters: dict, *, exclude: str):
     predicates = _case_execution_facet_predicates(filters, exclude=exclude)
     if predicates:
         query = query.filter(Case.executions.any(and_(*predicates)))
-    return query
+    return _with_execution_count_bounds(db, query, filters)
 
 
 def filtered_executions_for_facets(db: Session, filters: dict, *, exclude: str):
@@ -477,7 +490,15 @@ def filtered_executions_for_facets(db: Session, filters: dict, *, exclude: str):
     predicates = _case_execution_facet_predicates(filters, exclude=exclude)
     if predicates:
         query = query.filter(*predicates)
-    return query
+    return _with_execution_count_bounds(db, query, filters)
+
+
+def _with_execution_count_bounds(db: Session, query, filters: dict):
+    """Keep facets to cases inside the active execution-count bounds."""
+    bounds = execution_count_bounds(
+        db, filters.get("min_executions"), filters.get("max_executions")
+    )
+    return query.filter(*bounds) if bounds else query
 
 
 def _case_execution_facet_predicates(filters: dict, *, exclude: str):
