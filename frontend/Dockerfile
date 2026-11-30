@@ -8,7 +8,7 @@ FROM node:24-alpine AS build-stage
 ENV CI=true
 
 # Activate repo-pinned pnpm version
-RUN corepack enable && corepack prepare pnpm@10.24.0 --activate
+RUN corepack enable && corepack prepare pnpm@11.25.0 --activate
 
 WORKDIR /app
 
