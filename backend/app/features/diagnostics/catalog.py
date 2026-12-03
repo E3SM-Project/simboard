@@ -40,8 +40,12 @@ def read_catalog_cached(url: str, label: str = "") -> Catalog:
     if not _is_parseable(url):
         return _unrecognized(url)
     key = url.strip()
-    if mpas_analysis.is_run_url(key) and label.startswith("!"):
-        key = f"{key} {label}"
+    if e3sm_diags.is_viewer_url(key):
+        key = e3sm_diags.normalize_url(key)
+    elif mpas_analysis.is_run_url(key):
+        key = mpas_analysis.normalize_url(key)
+        if label.strip().startswith("!"):
+            key = f"{key} {label.strip()}"
     if cached := _cache.get(key):
         return cached
     return _in_flight.run(key, lambda: _read_and_cache(key, url, label))

@@ -234,10 +234,38 @@ def http_fetcher(client: httpx.Client) -> Fetcher:
 
 
 def with_http_fetcher(read: Callable[[Fetcher], T]) -> T:
-    """Run ``read`` with a fetcher backed by a short-lived HTTP client."""
+    """Close the read's HTTP client after its last active fetch exits."""
     timeout = settings.diagnostics_request_timeout_seconds
-    with httpx.Client(timeout=timeout, follow_redirects=False) as client:
-        return read(http_fetcher(client))
+    client = httpx.Client(timeout=timeout, follow_redirects=False)
+    fetch = http_fetcher(client)
+    lock = threading.Lock()
+    active = 0
+    finished = False
+
+    def fetch_page(url: str, remaining: float) -> FetchResult:
+        nonlocal active
+        with lock:
+            if finished:
+                return FAILED
+            active += 1
+        try:
+            return fetch(url, remaining)
+        finally:
+            with lock:
+                active -= 1
+                close = finished and active == 0
+            if close:
+                client.close()
+
+    # A catalog may hit its deadline while a page worker is still in HTTPX.
+    try:
+        return read(fetch_page)
+    finally:
+        with lock:
+            finished = True
+            close = active == 0
+        if close:
+            client.close()
 
 
 class SingleFlight(Generic[T]):

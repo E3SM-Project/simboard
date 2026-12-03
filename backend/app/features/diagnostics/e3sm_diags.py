@@ -11,7 +11,7 @@ Image names follow ``<reference>-<VARIABLE>[-<level>]-<SEASON>-<region>.png``.
 from __future__ import annotations
 
 import re
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from html.parser import HTMLParser
 from typing import NamedTuple
 from urllib.parse import unquote, urljoin, urlsplit
@@ -248,19 +248,23 @@ def read_catalog(
     names = list(titles)[: budget.requests_left]
     if len(names) < len(titles):
         budget.truncated = True
-    workers = page_concurrency or settings.diagnostics_catalog_page_concurrency
+    workers = max(1, page_concurrency or settings.diagnostics_catalog_page_concurrency)
     found: list[PlotSet | None] = []
-    for start in range(0, len(names), max(1, workers)):
-        batch = names[start : start + max(1, workers)]
+    for start in range(0, len(names), workers):
         if budget.remaining <= 0:
             budget.truncated = True
             break
-        if workers > 1 and len(batch) > 1:
-            found += [
-                f.result() for f in [_PAGE_POOL.submit(read_set, n) for n in batch]
-            ]
-        else:
-            found += [read_set(name) for name in batch]
+        batch = [
+            _PAGE_POOL.submit(read_set, name) for name in names[start : start + workers]
+        ]
+        # Pool queueing spends the same deadline as the archive requests.
+        done, pending = wait(batch, timeout=budget.remaining)
+        for future in pending:
+            future.cancel()
+        found.extend(future.result() for future in batch if future in done)
+        if pending:
+            budget.truncated = True
+            break
     # Results keep the viewer's order, so sets appear as the run lists them.
     sets = tuple(plot_set for plot_set in found if plot_set)
     return Catalog(viewer, "e3sm_diags", image_base, sets, budget.partial)

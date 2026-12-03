@@ -2,7 +2,11 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { compareRuns } from '@/features/diagnostics/api';
 import { type CompareRun, MAX_COMPARED_RUNS } from '@/features/diagnostics/compareState';
-import type { SetDetailOut } from '@/features/diagnostics/types';
+import type { CompareOut, SetDetailOut } from '@/features/diagnostics/types';
+
+const COMPLETE_STALE_MS = 10 * 60_000;
+// Match the default backend partial-catalog TTL.
+const INCOMPLETE_STALE_MS = 45_000;
 
 export interface ComparisonGroup {
   id: string;
@@ -10,7 +14,19 @@ export interface ComparisonGroup {
   runs: CompareRun[];
   plots: Set<string>;
   details: SetDetailOut[];
+  incomplete: boolean;
 }
+
+export const allSetsQueryKey = (run: CompareRun) =>
+  ['diagnostics', 'compare-all-sets', run] as const;
+export const comparisonGroupsQueryKey = (runs: CompareRun[]) =>
+  ['diagnostics', 'comparison-groups', runs] as const;
+
+export const comparisonStaleTime = (data?: CompareOut) =>
+  isIncomplete(data) ? INCOMPLETE_STALE_MS : COMPLETE_STALE_MS;
+
+export const comparisonGroupsStaleTime = (groups?: ComparisonGroup[]) =>
+  groups?.some((group) => group.incomplete) ? INCOMPLETE_STALE_MS : COMPLETE_STALE_MS;
 
 export const comparisonGroupId = (runs: CompareRun[]) =>
   JSON.stringify(runs.map((run) => [run.url, run.label]).sort());
@@ -27,25 +43,17 @@ export const loadComparisonGroups = async (
 ): Promise<ComparisonGroup[]> => {
   const catalogs = await Promise.all(
     runs.map(async (run) => {
+      const allSetsKey = allSetsQueryKey(run);
       const read = (set: string | null, allSets = false) =>
         client.fetchQuery({
-          queryKey: ['diagnostics', 'compare', [run], allSets ? 'all-sets' : set],
+          queryKey: allSets ? allSetsKey : ['diagnostics', 'compare', [run], set],
           queryFn: () => compareRuns([run], set, allSets),
-          // A run that was partly read or unreadable may recover; ask again
-          // after the backend's short partial cache instead of ten minutes.
-          staleTime: (query) =>
-            query.state.data?.runs.some((item) => item.error || item.partial)
-              ? 30_000
-              : 10 * 60_000,
+          staleTime: (query) => comparisonStaleTime(query.state.data),
           retry: false,
         });
       const summary = await read(null, true);
-      const summaryAt = client.getQueryState([
-        'diagnostics',
-        'compare',
-        [run],
-        'all-sets',
-      ])?.dataUpdatedAt;
+      const summaryAt = client.getQueryState(allSetsKey)?.dataUpdatedAt;
+      let incomplete = isIncomplete(summary);
       // Seed a per-set entry the compare view reads, unless a newer response
       // is already there, so opening a set after grouping does not ask again.
       const seed = (set: string | null, detail: SetDetailOut) => {
@@ -69,11 +77,11 @@ export const loadComparisonGroups = async (
       } else {
         // A backend that predates allSets omits details; read each set, and
         // keep those separately fetched responses as they are.
-        details = (
-          await Promise.all(
-            summary.sets.map((set) => (set.name === summary.set?.name ? summary : read(set.name))),
-          )
-        ).flatMap((detail) => (detail.set ? [detail.set] : []));
+        const perSet = await Promise.all(
+          summary.sets.map((set) => (set.name === summary.set?.name ? summary : read(set.name))),
+        );
+        incomplete ||= perSet.some(isIncomplete);
+        details = perSet.flatMap((detail) => (detail.set ? [detail.set] : []));
       }
       const plots = new Set(
         summary.runs.some((item) => item.error)
@@ -97,6 +105,7 @@ export const loadComparisonGroups = async (
         plots,
         title,
         details,
+        incomplete,
       };
     }),
   );
@@ -111,6 +120,7 @@ export const loadComparisonGroups = async (
       group.runs.push(catalog.run);
       group.plots = new Set([...group.plots].filter((key) => catalog.plots.has(key)));
       group.id = comparisonGroupId(group.runs);
+      group.incomplete ||= catalog.incomplete;
       if (group.title !== catalog.title) group.title = 'Compatible diagnostic sets';
     } else {
       groups.push({
@@ -119,9 +129,13 @@ export const loadComparisonGroups = async (
         runs: [catalog.run],
         plots: catalog.plots,
         details: catalog.details,
+        incomplete: catalog.incomplete,
       });
     }
   }
 
   return groups;
 };
+
+const isIncomplete = (data?: CompareOut) =>
+  data?.runs.some((run) => Boolean(run.error) || run.partial) ?? false;

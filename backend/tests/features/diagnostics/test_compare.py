@@ -222,6 +222,17 @@ class TestReadCatalogCached:
             catalog_module.read_catalog_cached(HIST)
         assert len(calls) == 2
 
+    def test_equivalent_viewer_urls_share_a_cache_entry(self):
+        with (
+            patch.object(
+                catalog_module, "read_catalog", return_value=run(HIST, e3sm(LAT_LON))
+            ) as read,
+            patch.object(catalog_module, "with_http_fetcher", lambda read: read(None)),
+        ):
+            for url in (HIST, HIST.rstrip("/"), HIST + "index.html"):
+                assert catalog_module.read_catalog_cached(url).url == HIST
+        read.assert_called_once()
+
     def test_concurrent_misses_read_the_archive_once(self):
         calls = []
         started = threading.Event()
@@ -245,7 +256,7 @@ class TestReadCatalogCached:
             waiters = [
                 threading.Thread(
                     target=lambda: results.append(
-                        catalog_module.read_catalog_cached(HIST)
+                        catalog_module.read_catalog_cached(HIST + "index.html")
                     )
                 )
                 for _ in range(4)
@@ -268,8 +279,14 @@ class TestReadCatalogCached:
             patch.object(catalog_module, "read_catalog", fake),
             patch.object(catalog_module, "with_http_fetcher", lambda read: read(None)),
         ):
-            for label in ("!a", "!a", "!b", "plain", "other"):
-                catalog_module.read_catalog_cached(self.MPAS, label)
+            for url, label in (
+                (self.MPAS, "!a"),
+                (self.MPAS + "index.html", " !a "),
+                (self.MPAS.rstrip("/"), "!b"),
+                (self.MPAS, "plain"),
+                (self.MPAS, "other"),
+            ):
+                catalog_module.read_catalog_cached(url, label)
         # "!a" read once; the two plain labels share the unlabelled entry.
         assert calls == ["!a", "!b", "plain"]
 

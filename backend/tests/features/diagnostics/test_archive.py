@@ -18,6 +18,7 @@ from app.features.diagnostics.archive import (
     TTLCache,
     http_fetcher,
     is_allowed_url,
+    with_http_fetcher,
 )
 
 ROOT = (
@@ -326,6 +327,35 @@ def test_waiting_for_a_slot_counts_against_the_deadline():
     ):
         assert http_fetcher(client)(ROOT + "/e3sm_diags/", 5.0).failed
     assert requested == []
+
+
+def test_http_client_stays_open_for_fetch_running_after_the_read():
+    started, release = threading.Event(), threading.Event()
+
+    def fetch(_url, _remaining):
+        started.set()
+        assert release.wait(5)
+        return FetchResult(body="page")
+
+    with (
+        ThreadPoolExecutor(max_workers=1) as pool,
+        patch("app.features.diagnostics.archive.httpx.Client") as client,
+        patch("app.features.diagnostics.archive.http_fetcher", return_value=fetch),
+    ):
+
+        def read(fetch_page):
+            page = pool.submit(fetch_page, ROOT, 1)
+            assert started.wait(5)
+            return page, fetch_page
+
+        try:
+            page, fetch_page = with_http_fetcher(read)
+            client.return_value.close.assert_not_called()
+            assert fetch_page(ROOT, 1).failed
+        finally:
+            release.set()
+        assert page.result(5).body == "page"
+        client.return_value.close.assert_called_once()
 
 
 class TestSingleFlight:
