@@ -4,6 +4,9 @@ Fixtures are excerpts of real viewer pages from v3.LR.historical_0101 on the
 LCRC diagnostics archive.
 """
 
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -190,10 +193,26 @@ def test_a_failed_set_page_makes_the_catalog_partial():
     assert [s.name for s in catalog.sets] == ["lat_lon"]
 
 
-def test_set_pages_are_read_in_parallel_and_keep_viewer_order():
-    import threading
-    import time
+def test_a_saturated_page_pool_returns_partial_without_draining_its_queue():
+    index = '<a href="lat_lon/index.html">A</a><a href="polar/index.html">B</a>'
+    fetch, calls = site({VIEWER + "index.html": index})
+    release = threading.Event()
+    with (
+        ThreadPoolExecutor(max_workers=1) as pages,
+        ThreadPoolExecutor(max_workers=1) as reads,
+        patch("app.features.diagnostics.e3sm_diags._PAGE_POOL", pages),
+    ):
+        pages.submit(release.wait)
+        try:
+            pending = reads.submit(read_catalog, VIEWER, fetch, deadline_seconds=0.05)
+            catalog = pending.result(timeout=5)
+            assert catalog.partial and catalog.error is None
+        finally:
+            release.set()
+    assert calls == [VIEWER + "index.html"]
 
+
+def test_set_pages_are_read_in_parallel_and_keep_viewer_order():
     index = fixture("viewer_index")
     names = list(parse_viewer_index(index))
     supported = [

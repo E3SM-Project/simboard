@@ -9,6 +9,10 @@ import {
   compareSearch,
   parseCompareState,
 } from '../../src/features/diagnostics/compareState';
+import {
+  allSetsQueryKey,
+  comparisonGroupsQueryKey,
+} from '../../src/features/diagnostics/comparisonGroups';
 import { ComparisonBar } from '../../src/features/diagnostics/components/ComparisonBar';
 import {
   DiagnosticsResourceLink,
@@ -40,6 +44,7 @@ let compares = 0;
 let validations = 0;
 let comparisonDelay = 0;
 let comparisonFailures = 0;
+let partialCompareUrl = '';
 const discoveryLogs: unknown[][] = [];
 const originalDebug = console.debug;
 console.debug = (...args) => {
@@ -290,11 +295,20 @@ api.defaults.adapter = async (config) => {
     const incompatible = body.runs.some((item: { url: string }) =>
       item.url.includes('/incompatible/'),
     );
-    const sets = (
-      body.runs.some((item: { url: string }) => item.url.includes('/group-missing'))
+    const groupOnlySharesPolar = grouped && body.runs.length > 1;
+    const incompatibleGroup =
+      groupOnlySharesPolar &&
+      body.runs.some(
+        (item: { url: string }) =>
+          item.url.includes('/group-missing') ||
+          item.url.includes('/group-ocean') !== (family === 'ocean'),
+      );
+    const setNames = groupOnlySharesPolar
+      ? ['polar']
+      : body.runs.some((item: { url: string }) => item.url.includes('/group-missing'))
         ? ['lat_lon']
-        : ['lat_lon', 'polar']
-    ).map((name) => ({
+        : ['lat_lon', 'polar'];
+    const sets = setNames.map((name) => ({
       name,
       title: name === 'lat_lon' ? 'Latitude / longitude' : 'Polar',
       plotCount: 1,
@@ -316,7 +330,7 @@ api.defaults.adapter = async (config) => {
         reference: 'Observations',
         plots: ['ANN', 'DJF'].map((season) => ({
           key: grouped
-            ? `${setName === 'polar' ? family : body.runs[0].url}/${variable}/${season}`
+            ? `${(setName ?? sets[0].name) === 'polar' ? family : body.runs[0].url}/${variable}/${season}`
             : `${variable}/${season}`,
           season,
           region: 'global',
@@ -340,12 +354,16 @@ api.defaults.adapter = async (config) => {
           ? `/__diagnostics/image/${encodeURIComponent(item.url)}/`
           : '/missing-images/',
         error: item.url.includes('/unreadable/') ? 'archive_unavailable' : null,
-        partial: false,
+        partial: item.url === partialCompareUrl,
       })),
-      sets: incompatible ? [] : sets,
-      set: detail(body.set),
+      sets: incompatible || incompatibleGroup ? [] : sets,
+      set: incompatibleGroup ? null : detail(body.set),
       // Mirrors the backend: allSets details every shared set at once.
-      details: body.allSets && !incompatible ? sets.map((set) => detail(set.name)) : null,
+      details: body.allSets
+        ? incompatible || incompatibleGroup
+          ? []
+          : sets.map((set) => detail(set.name))
+        : null,
     };
   } else if (endpoint.startsWith('/cases/')) {
     const id = endpoint.split('/')[2];
@@ -2706,6 +2724,45 @@ async function testComparisonGroups() {
   );
 }
 
+async function testColdComparisonRequests() {
+  const runs = ['group-atmosphere-cold-a', 'group-atmosphere-cold-b', 'group-ocean-cold'].map(
+    (name) => ({ url: url(name), label: name }),
+  );
+  const before = compares;
+  render(comparePath(runs));
+  await waitFor(
+    () => document.querySelectorAll('figure').length === 2 && latest.includes('set=polar'),
+    'cold mixed link resolves a compatible pair and its default set',
+  );
+  check(compares - before === runs.length + 1, 'Cold mixed link makes N + 1 compare requests');
+}
+
+async function testPartialComparisonRefresh() {
+  const runs = ['refresh-a', 'refresh-b'].map((name) => ({ url: url(name), label: name }));
+  const link = `/diagnostics/compare?${compareSearch({ runs, set: 'lat_lon', plot: null, view: 'test' })}`;
+  partialCompareUrl = runs[0].url;
+  render(link);
+  await waitFor(() => button('Retry diagnostics'), 'partial comparison warning');
+  const keys = [
+    ['diagnostics', 'compare', runs, 'lat_lon'],
+    comparisonGroupsQueryKey(runs),
+    allSetsQueryKey(runs[0]),
+  ];
+  for (const key of keys) {
+    const cached = client.getQueryData(key);
+    check(cached, 'comparison and grouping caches are populated');
+    client.setQueryData(key, cached, { updatedAt: Date.now() - 60_000 });
+  }
+  const before = compares;
+  partialCompareUrl = '';
+  render(link);
+  await waitFor(
+    () => document.querySelectorAll('figure').length === 2 && !button('Retry diagnostics'),
+    'aged partial comparison recovers on revisit',
+  );
+  check(compares - before === 2, 'Refresh compares the pair and only the partial grouping input');
+}
+
 testWorkspace()
   .then(testAnalysisFilters)
   .then(testToolFilters)
@@ -2719,6 +2776,8 @@ testWorkspace()
   .then(testSelectionScrollStability)
   .then(testDenseBrowser)
   .then(testComparisonGroups)
+  .then(testColdComparisonRequests)
+  .then(testPartialComparisonRefresh)
   .then(() => {
     const output = document.createElement('output');
     output.id = 'test-result';
