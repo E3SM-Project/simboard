@@ -12,7 +12,7 @@ from app.features.machine.models import Machine
 from app.features.user.manager import current_active_user
 from app.features.user.models import User, UserRole
 from app.main import app
-from tests.features.catalog.test_api import (
+from tests.features.catalog.api_test_utils import (
     _create_matching_execution,
     _create_service_account_token,
     use_real_auth,

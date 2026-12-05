@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy.orm import Session
 
-from app.features.catalog.api import _case_to_detail_out, _execution_to_out
+from app.features.catalog.mappers import case_to_detail_out, execution_to_out
 from app.features.catalog.models import Case, Execution, MetadataChange, SourceDirectory
 from app.features.machine.models import Machine
 from app.features.user.models import User, UserRole
@@ -159,7 +159,7 @@ class TestSeedSourceDirectories:
                     key=lambda d: (d["kind"] != "archive", d["path"]),
                     default=None,
                 )
-                selected = _case_to_detail_out(case).performance_source_directory
+                selected = case_to_detail_out(case).performance_source_directory
                 assert (selected.path if selected else None) == (
                     expected_directory["path"] if expected_directory else None
                 )
@@ -181,7 +181,7 @@ class TestSeedSourceDirectories:
                         key=lambda d: (d["kind"] != "archive", d["path"]),
                         default=None,
                     )
-                    selected = _execution_to_out(execution).performance_source_directory
+                    selected = execution_to_out(execution).performance_source_directory
                     assert (selected.path if selected else None) == (
                         expected_directory["path"] if expected_directory else None
                     )
