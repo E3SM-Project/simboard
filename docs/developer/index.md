@@ -170,11 +170,12 @@ uv run pytest tests/path/to/test_file.py::test_function_name
 
 ## Backend Testing Standard
 
-- **Placement:** Mirror `backend/app/` under `backend/tests/` by the code under test: feature tests in `tests/features/`, top-level route tests in `tests/api/`, and script tests in `tests/scripts/`. Some existing tests still use the old layout; follow the mirrored layout for new files.
-- **Grouping:** Name tests for the behavior and expected outcome. Use pytest classes to group related cases for one function, class, or endpoint when that improves navigation. Share setup through fixtures, not by inheriting from a collected test class. Parametrize cases that exercise the same behavior with different inputs.
-- **Fixtures and scope:** Reuse `backend/tests/conftest.py` fixtures. Test pure logic directly; use `tmp_path` for parser and filesystem cases, and the real PostgreSQL test database for queries, constraints, transactions, and API behavior that depends on persistence.
-- **Mocks:** Exercise the code under test and assert observable results, such as a response, a stored row, or a generated file. Stub external boundaries such as HTTP, OAuth providers, and HPC services; avoid live services, wall-clock waits, and mocks of internal calls that don't define a contract.
-- **Migrations:** The test database setup already checks that Alembic can upgrade an empty database to head. Add focused tests for outcomes that setup cannot verify: preservation or transformation of existing rows, required downgrade behavior, and rejection of unsafe upgrades.
+- **Placement:** Extend an existing suite rather than starting a second one for the same behavior. For new suites, mirror `backend/app/` under `backend/tests/`: `features/`, `api/`, `scripts/`, `common/`, or `core/`. Keep revision-specific migration tests in the affected feature's test directory.
+- **Grouping:** Name tests for the behavior and expected outcome. Use pytest classes when grouping helps navigation, share setup through fixtures rather than test-class inheritance, and parametrize inputs that exercise the same behavior.
+- **Assertions:** Use plain `assert` for observable results and wrap only the expected failing call in `pytest.raises`. Specify expected values independently of the implementation. For a bug fix, verify the regression test fails for the intended reason without the fix. Don't loosen assertions or skip tests to make a check pass. Use coverage reports to find untested behavior, not as proof that tests check it.
+- **Fixtures:** Test pure logic directly and use `tmp_path` for files. Use real PostgreSQL for persistence behavior. Reuse `db` with `client` and `async_db` with `async_client`; mark async tests with `@pytest.mark.asyncio`. The two fixture stacks use separate transactions, and their rollback-based isolation does not prove a durable commit.
+- **Test doubles:** Prefer real local dependencies or small fakes. Stub live HTTP, OAuth, and HPC services. Use `autospec=True` when patching a callable where practical, and inject or patch the clock rather than waiting. Assert calls only when the interaction is part of the contract.
+- **Migrations:** Session setup already upgrades an empty database to Alembic head. Test real data preservation or transformation, required downgrade behavior, and rejection of unsafe upgrades. If a test changes the shared database, restore `head` and clean up committed rows even when an assertion fails.
 
 ## Change Walkthrough
 
