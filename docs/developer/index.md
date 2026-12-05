@@ -168,6 +168,15 @@ uv run pytest tests/path/to/test_file.py
 uv run pytest tests/path/to/test_file.py::test_function_name
 ```
 
+## Backend Testing Standard
+
+- **Placement:** Extend an existing suite rather than starting a second one for the same behavior. For new suites, mirror `backend/app/` under `backend/tests/`: `features/`, `api/`, `scripts/`, `common/`, or `core/`. Keep revision-specific migration tests in the affected feature's test directory.
+- **Grouping:** Name tests for the behavior and expected outcome. Use pytest classes when grouping helps navigation, share setup through fixtures rather than test-class inheritance, and parametrize inputs that exercise the same behavior.
+- **Assertions:** Use plain `assert` for observable results and wrap only the expected failing call in `pytest.raises`. Specify expected values independently of the implementation. For a bug fix, verify the regression test fails for the intended reason without the fix. Don't loosen assertions or skip tests to make a check pass. Use coverage reports to find untested behavior, not as proof that tests check it.
+- **Fixtures:** Test pure logic directly and use `tmp_path` for files. Use real PostgreSQL for persistence behavior. Reuse `db` with `client` and `async_db` with `async_client`; mark async tests with `@pytest.mark.asyncio`. The two fixture stacks use separate transactions, and their rollback-based isolation does not prove a durable commit.
+- **Test doubles:** Prefer real local dependencies or small fakes. Stub live HTTP, OAuth, and HPC services. Use `autospec=True` when patching a callable where practical, and inject or patch the clock rather than waiting. Assert calls only when the interaction is part of the contract.
+- **Migrations:** Session setup already upgrades an empty database to Alembic head. Test real data preservation or transformation, required downgrade behavior, and rejection of unsafe upgrades. If a test changes the shared database, restore `head` and clean up committed rows even when an assertion fails.
+
 ## Change Walkthrough
 
 ### Backend example: add a new API field

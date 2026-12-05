@@ -25,9 +25,7 @@ Reduce regression risk in SimBoard by adding or tightening automated validation 
 
 ## Repo Rules
 
-- Backend tests live under `backend/tests/**`, generally mirroring feature areas.
-- Reuse fixtures from `backend/tests/conftest.py` before adding new setup helpers.
-- Keep backend tests compatible with the existing PostgreSQL plus Alembic test flow.
+- Follow the [Backend Testing Standard](../../../docs/developer/index.md#backend-testing-standard) when writing backend tests.
 - For frontend-only changes, use the repo's current frontend validation path for the touched area; at minimum run `make frontend-lint` and `pnpm --dir frontend run type-check` when no more specific automated tests are present.
 - If frontend behavior depends on backend contracts, prefer strengthening backend tests around the contract.
 - Use repo commands such as `make backend-test`, `make frontend-lint`, and `make pre-commit-run` from the repo root.

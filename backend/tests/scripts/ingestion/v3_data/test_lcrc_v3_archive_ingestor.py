@@ -17,7 +17,7 @@ from app.scripts.ingestion.archive_ingestor_core import (
     _fresh_state,
 )
 from app.scripts.ingestion.v3_data import lcrc_v3_archive_ingestor as v3_ingestor
-from tests.features.ingestion.source_directory_utils import (
+from tests.scripts.ingestion.source_directory_utils import (
     stub_source_directory_persistence,
 )
 

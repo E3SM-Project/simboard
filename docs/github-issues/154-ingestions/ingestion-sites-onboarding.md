@@ -22,7 +22,7 @@ The repository uses a config-driven host-side launcher for site collection:
 - `backend/app/scripts/ingestion/sites/configs/chrysalis.config` provides Chrysalis-specific paths, machine name, and runner-module defaults.
 - `backend/app/scripts/ingestion/hpc_upload_archive_ingestor.py` is the scheduler-agnostic upload runner for remote HPC sites; `nersc_archive_ingestor.py` handles NERSC path ingestion.
 - `backend/app/scripts/README.md` documents launcher use and site-config responsibilities.
-- `backend/tests/features/ingestion/test_site_collection_launcher.py` covers config-driven offline launcher behavior.
+- `backend/tests/scripts/ingestion/sites/test_site_collection_launcher.py` covers config-driven offline launcher behavior.
 
 PR 169 contains the current Chrysalis implementation. Use the linked PR for its
 current review and validation status rather than duplicating mutable status in

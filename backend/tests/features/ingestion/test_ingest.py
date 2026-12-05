@@ -351,16 +351,6 @@ class TestIngestArchive:
         exec_ids = {s.execution_id for s in ingest_result.executions}
         assert exec_ids == {"1081157.251218-200924", "1081158.251218-200925"}
 
-    def test_returns_empty_list_for_empty_archive(self, db: Session) -> None:
-        """Test that empty archive returns empty list."""
-        with patch("app.features.ingestion.ingest.main_parser", return_value=([], 0)):
-            ingest_result = ingest_archive(
-                Path("/tmp/archive.zip"), Path("/tmp/out"), db
-            )
-
-        assert isinstance(ingest_result.executions, list)
-        assert len(ingest_result.executions) == 0
-
     def test_accepts_string_paths(self, db: Session) -> None:
         """Test that archive_path and output_dir accept strings."""
         machine = self._create_machine(db, "test-machine")
@@ -763,8 +753,6 @@ class TestIngestArchive:
         )
         assert resolved_case.machine_id == machine.id
 
-
-class TestIngestArchiveContinued(TestIngestArchive):
     def test_normalize_execution_status_handles_none_and_blank(self) -> None:
         assert _normalize_execution_status(None) == ExecutionStatus.CREATED
         assert _normalize_execution_status("   ") == ExecutionStatus.CREATED

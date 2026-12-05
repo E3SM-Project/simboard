@@ -7,6 +7,7 @@ import urllib.parse
 import urllib.request
 from email.message import Message
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -414,6 +415,37 @@ def test_archive_checkpoint_persistence_retries_and_sorts_keys(monkeypatch) -> N
             },
         )
     ]
+
+
+@pytest.mark.parametrize(
+    ("status", "expected_attempts", "expected_sleeps"),
+    [(422, 1, []), (503, 3, [1, 2])],
+    ids=["terminal", "exhausted"],
+)
+def test_archive_checkpoint_persistence_reports_failure_without_extra_retry(
+    status: int, expected_attempts: int, expected_sleeps: list[float]
+) -> None:
+    endpoint = "http://backend/checkpoints"
+    sleeps: list[float] = []
+    with patch(
+        "urllib.request.urlopen",
+        autospec=True,
+        side_effect=_FakeHttpError(endpoint, status, "failure", b"{}"),
+    ) as request:
+        persisted = _persist_archive_checkpoints_with_retries(
+            {"2025-01/snap-a"},
+            endpoint,
+            "token",
+            "perlmutter",
+            "OLD_PERF",
+            max_attempts=3,
+            timeout_seconds=12,
+            sleep_fn=sleeps.append,
+        )
+
+    assert persisted is False
+    assert request.call_count == expected_attempts
+    assert sleeps == expected_sleeps
 
 
 def test_ingest_case_retry_timing_events_have_stable_fields(monkeypatch) -> None:
