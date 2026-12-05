@@ -1,5 +1,7 @@
 """Public schema exports."""
 
+from app.features.catalog.enums import ArtifactKind as ArtifactKind
+from app.features.catalog.enums import ExternalLinkKind as ExternalLinkKind
 from app.features.catalog.schemas.case import CaseDetailOut as CaseDetailOut
 from app.features.catalog.schemas.case import (
     CaseFilterOptionsOut as CaseFilterOptionsOut,

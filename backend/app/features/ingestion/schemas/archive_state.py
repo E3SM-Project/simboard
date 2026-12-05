@@ -12,6 +12,7 @@ from app.features.ingestion.enums import (
     ExecutionDiscoveryOutcome,
 )
 
+# PACE producers use either a bare timestamp or an opaque machine/project prefix.
 ARCHIVE_SNAPSHOT_NAME_PATTERN = (
     r"^performance_archive_(?:[A-Za-z0-9-]+(?:_[A-Za-z0-9-]+)+_)?"
     r"\d{4}_\d{2}_\d{2}_\d{2}_\d{2}_\d{2}$"

@@ -5,9 +5,9 @@ import pytest
 from pydantic import HttpUrl, ValidationError
 
 from app.common.schemas.utils import to_snake_case
-from app.features.catalog.enums import ArtifactKind, ExternalLinkKind
 from app.features.catalog.schemas import (
     ArtifactCreate,
+    ArtifactKind,
     ArtifactOut,
     CaseDetailOut,
     CaseSummaryOut,
@@ -18,6 +18,7 @@ from app.features.catalog.schemas import (
     ExecutionSummaryCapabilitiesOut,
     ExecutionSummaryOut,
     ExecutionUpdate,
+    ExternalLinkKind,
 )
 from app.features.catalog.schemas.common import (
     _normalize_optional_label,
