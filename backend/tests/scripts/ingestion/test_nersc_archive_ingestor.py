@@ -37,10 +37,10 @@ from app.scripts.ingestion.archive_ingestor_core import (
 from app.scripts.ingestion.nersc_archive_ingestor import (
     _run_ingestor,
 )
-from tests.features.ingestion.source_directory_utils import (
+from tests.fixtures.continuation_case import stage_continuation_case
+from tests.scripts.ingestion.source_directory_utils import (
     stub_source_directory_persistence,
 )
-from tests.fixtures.continuation_case import stage_continuation_case
 
 
 @pytest.fixture(autouse=True)

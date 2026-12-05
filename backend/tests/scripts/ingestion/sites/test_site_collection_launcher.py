@@ -12,7 +12,7 @@ import pytest
 
 def _launcher_path() -> Path:
     return (
-        Path(__file__).resolve().parents[3]
+        Path(__file__).resolve().parents[4]
         / "app/scripts/ingestion/sites/site_ingestion_launcher.sh"
     )
 
@@ -47,7 +47,7 @@ def _reported_job_env(**overrides: str) -> dict[str, str]:
 def test_machine_make_targets_show_early_errors(
     tmp_path: Path, target: str, scan_mode: str
 ) -> None:
-    repository_root = Path(__file__).resolve().parents[4]
+    repository_root = Path(__file__).resolve().parents[5]
     environment = tmp_path / "missing.env"
     result = subprocess.run(
         [
@@ -195,7 +195,7 @@ def test_launcher_runs_configured_ingestor_offline(
         bin_dir / "flock",
         '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "${FLOCK_CAPTURE_PATH}"\nexit 0\n',
     )
-    backend_dir = Path(__file__).resolve().parents[3]
+    backend_dir = Path(__file__).resolve().parents[4]
     modules_dir.symlink_to(backend_dir, target_is_directory=True)
     site_config = tmp_path / "test.config"
     site_config.write_text(
@@ -325,7 +325,7 @@ def test_launcher_reports_mode_specific_lock_contention(
         '[[ "$*" == "-n 200" ]] && exit 1\n'
         "exit 0\n",
     )
-    backend_dir = Path(__file__).resolve().parents[3]
+    backend_dir = Path(__file__).resolve().parents[4]
     modules_dir.symlink_to(backend_dir, target_is_directory=True)
     site_config = tmp_path / "test.config"
     site_config.write_text(
@@ -875,7 +875,7 @@ def test_launcher_holds_existing_legacy_lock_during_migration(
         '[[ "${FLOCK_FAIL_FD:-}" == "201" && "$*" == "-n 201" ]] && exit 1\n'
         "exit 0\n",
     )
-    backend_dir = Path(__file__).resolve().parents[3]
+    backend_dir = Path(__file__).resolve().parents[4]
     modules_dir.symlink_to(backend_dir, target_is_directory=True)
     site_config = tmp_path / "test.config"
     site_config.write_text(
@@ -998,7 +998,7 @@ def test_launcher_loads_credentials_for_default_remote_state_dry_run(
         "export SIMBOARD_API_TOKEN=test-token\n",
         encoding="utf-8",
     )
-    backend_dir = Path(__file__).resolve().parents[3]
+    backend_dir = Path(__file__).resolve().parents[4]
     modules_dir.symlink_to(backend_dir, target_is_directory=True)
     site_config = tmp_path / "test.config"
     site_config.write_text(
@@ -1086,7 +1086,7 @@ def test_site_configs_define_their_ingestors() -> None:
 def test_ingestion_initializers_create_non_overwritable_site_files(
     tmp_path: Path,
 ) -> None:
-    repository_root = Path(__file__).resolve().parents[4]
+    repository_root = Path(__file__).resolve().parents[5]
     missing_root = tmp_path / "missing"
     result = subprocess.run(
         [
@@ -1223,7 +1223,7 @@ def test_ingestion_initializers_create_non_overwritable_site_files(
 def test_operations_provisioning_creates_and_preserves_operations_directory(
     tmp_path: Path,
 ) -> None:
-    repository_root = Path(__file__).resolve().parents[4]
+    repository_root = Path(__file__).resolve().parents[5]
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     git_capture_path = tmp_path / "git-commands.txt"
@@ -1442,7 +1442,7 @@ def test_operations_provisioning_creates_and_preserves_operations_directory(
 
 
 def test_operations_refresh_updates_only_changed_clean_checkout(tmp_path: Path) -> None:
-    repository_root = Path(__file__).resolve().parents[4]
+    repository_root = Path(__file__).resolve().parents[5]
     simboard_root = tmp_path / "simboard"
     operations_dir = simboard_root / "operations"
     operations_dir.mkdir(parents=True)
@@ -1566,7 +1566,7 @@ def test_operations_refresh_updates_only_changed_clean_checkout(tmp_path: Path) 
 
 
 def test_operations_init_v3_env_creates_protected_environment(tmp_path: Path) -> None:
-    repository_root = Path(__file__).resolve().parents[4]
+    repository_root = Path(__file__).resolve().parents[5]
     simboard_root = tmp_path / "simboard"
     operations_dir = simboard_root / "operations"
     operations_dir.mkdir(parents=True)
@@ -1615,7 +1615,7 @@ def test_operations_init_v3_env_creates_protected_environment(tmp_path: Path) ->
 
 
 def test_v3_commands_report_missing_derived_environment(tmp_path: Path) -> None:
-    repository_root = Path(__file__).resolve().parents[4]
+    repository_root = Path(__file__).resolve().parents[5]
     simboard_root = tmp_path / "simboard"
 
     result = subprocess.run(
@@ -1654,7 +1654,7 @@ def test_v3_commands_report_missing_derived_environment(tmp_path: Path) -> None:
 def test_v3_make_arguments_translate_to_runner_environment(
     tmp_path: Path, target: str, dry_run: str, case_name: str | None
 ) -> None:
-    repository_root = Path(__file__).resolve().parents[4]
+    repository_root = Path(__file__).resolve().parents[5]
     env_file = tmp_path / "custom-v3.env"
     env_file.write_text("SIMBOARD_API_BASE_URL=https://example.org\n")
 
@@ -1702,7 +1702,7 @@ def test_v3_make_arguments_translate_to_runner_environment(
 def test_v3_wrappers_honor_make_dry_run_over_sourced_file(
     tmp_path: Path, runner: str, extra_args: str
 ) -> None:
-    backend_dir = Path(__file__).resolve().parents[3]
+    backend_dir = Path(__file__).resolve().parents[4]
     env_file = tmp_path / "backfill.env"
     env_file.write_text(
         "SIMBOARD_API_BASE_URL=https://example.org\n"

@@ -39,7 +39,7 @@ from app.scripts.ingestion.hpc_upload_archive_ingestor import (
     _prepared_hpc_case_submission,
     _run_ingestor,
 )
-from tests.features.ingestion.source_directory_utils import (
+from tests.scripts.ingestion.source_directory_utils import (
     stub_source_directory_persistence,
 )
 

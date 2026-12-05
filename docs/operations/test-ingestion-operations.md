@@ -109,9 +109,9 @@ Run the isolated Make wrapper/launcher/scanner tests from the repository root:
 
 ```bash
 uv run --project backend pytest \
-  backend/tests/features/ingestion/test_diagnostics_make_targets.py \
-  backend/tests/features/ingestion/test_site_collection_launcher.py \
-  backend/tests/features/ingestion/test_diagnostics_link_scanner.py \
+  backend/tests/scripts/ingestion/sites/test_diagnostics_make_targets.py \
+  backend/tests/scripts/ingestion/sites/test_site_collection_launcher.py \
+  backend/tests/scripts/ingestion/test_diagnostics_link_scanner.py \
   --noconftest --no-cov
 ```
 
