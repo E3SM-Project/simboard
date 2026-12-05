@@ -72,7 +72,7 @@ Both services follow **feature-based architecture**:
 
 ## Testing
 
-- **Backend**: Run tests with `make backend-test` (pytest). Always run tests after backend changes.
+- **Backend**: Follow the [Backend Testing Standard](docs/developer/index.md#backend-testing-standard) when writing tests. Run tests with `make backend-test` after backend changes.
 - **Frontend**: Run linting with `make frontend-lint`; auto-fix with `make frontend-fix`.
 - **Pre-commit hooks**: Always run from the **repository root**, not from subdirectories. Use `make pre-commit-run`.
 - Pull requests should include tests and documentation updates where applicable.
