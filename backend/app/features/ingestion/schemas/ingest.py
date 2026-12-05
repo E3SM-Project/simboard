@@ -1,0 +1,214 @@
+from datetime import datetime
+from typing import Annotated
+from uuid import UUID
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+)
+
+from app.features.ingestion.enums import (
+    IngestionSourceType,
+    IngestionStatus,
+)
+from app.features.ingestion.schemas.source_directories import SourceDirectoryObservation
+
+
+class IngestionExecutionSummary(BaseModel):
+    """Lightweight summary of a persisted execution created by ingestion."""
+
+    id: Annotated[UUID, Field(..., description="ID of the created execution")]
+    case_id: Annotated[UUID, Field(..., description="ID of the associated case")]
+    case_name: Annotated[str, Field(..., description="Name of the associated case")]
+    machine_name: Annotated[
+        str, Field(..., description="Name of the associated machine")
+    ]
+    hpc_username: Annotated[
+        str, Field(..., description="HPC username associated with the case")
+    ]
+    execution_id: Annotated[
+        str, Field(..., description="Execution identifier for the created execution")
+    ]
+
+
+class IngestFromPathRequest(BaseModel):
+    """
+    Request payload for ingesting an archive from a path and persisting
+    executions.
+    """
+
+    archive_path: Annotated[str, Field(..., description="Path to the archive file")]
+    source_directories: list[SourceDirectoryObservation] = Field(default_factory=list)
+    selected_execution_ids: Annotated[
+        list[str] | None,
+        Field(
+            default=None,
+            min_length=1,
+            description="Only parse these execution directory names; omitted means all",
+        ),
+    ] = None
+    machine_name: Annotated[
+        str,
+        Field(..., description="Name of the machine associated with the executions"),
+    ]
+    hpc_username: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description="HPC username for provenance (trusted, informational only)",
+        ),
+    ] = None
+    processed_execution_ids: Annotated[
+        list[str] | None,
+        Field(
+            default=None,
+            description="Execution IDs already discovered for this case path by the caller",
+        ),
+    ] = None
+
+
+class IngestFromHpcUploadRequest(BaseModel):
+    """Request payload for automated HPC archive upload ingestion."""
+
+    machine_name: Annotated[
+        str,
+        Field(..., description="Name of the machine associated with the executions"),
+    ]
+    case_path: Annotated[
+        str,
+        Field(
+            ...,
+            min_length=1,
+            description="Stable case path used as the dedupe identity",
+        ),
+    ]
+    processed_execution_ids: Annotated[
+        list[str],
+        Field(
+            ...,
+            min_length=1,
+            description="Full discovered execution IDs for this case path",
+        ),
+    ]
+    hpc_username: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description="HPC username for provenance (trusted, informational only)",
+        ),
+    ] = None
+
+
+class IngestionResponse(BaseModel):
+    """Response payload for ingesting and persisting executions."""
+
+    created_count: Annotated[
+        int, Field(..., description="Number of new executions created")
+    ]
+    duplicate_count: Annotated[
+        int, Field(..., description="Number of duplicate executions detected")
+    ]
+    executions: Annotated[
+        list[IngestionExecutionSummary],
+        Field(..., description="List of created execution summaries"),
+    ]
+    errors: Annotated[
+        list[dict[str, str]],
+        Field(..., description="List of errors encountered during ingestion"),
+    ]
+
+
+class IngestionCreate(BaseModel):
+    """Schema for creating an ingestion audit record."""
+
+    source_type: Annotated[
+        IngestionSourceType,
+        Field(..., description="Type of the ingestion source (e.g., file, API)"),
+    ]
+    source_reference: Annotated[
+        str,
+        Field(
+            ..., description="Reference to the ingestion source (e.g., file path, URL)"
+        ),
+    ]
+    machine_id: Annotated[
+        UUID, Field(..., description="ID of the machine used for the execution")
+    ]
+    triggered_by: Annotated[
+        UUID, Field(..., description="User ID or process that triggered the ingestion")
+    ]
+    status: Annotated[
+        IngestionStatus, Field(..., description="Status of the ingestion event")
+    ]
+    created_count: Annotated[
+        int, Field(..., description="Number of new executions created")
+    ]
+    duplicate_count: Annotated[
+        int, Field(..., description="Number of duplicate executions detected")
+    ]
+    error_count: Annotated[
+        int, Field(..., description="Number of errors encountered during ingestion")
+    ]
+    archive_sha256: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description="SHA256 hash of the ingested archive, if available",
+        ),
+    ]
+    processed_execution_ids: Annotated[
+        list[str] | None,
+        Field(
+            default=None,
+            description="Execution IDs the caller considers processed for this ingestion",
+        ),
+    ] = None
+
+
+class IngestionRead(BaseModel):
+    """Audit record representation for an ingestion event."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: Annotated[
+        UUID, Field(..., description="Unique identifier for the ingestion record")
+    ]
+    sourceType: Annotated[
+        IngestionSourceType,
+        Field(..., description="Type of the ingestion source (e.g., file, API)"),
+    ]
+    sourceReference: Annotated[
+        str,
+        Field(
+            ..., description="Reference to the ingestion source (e.g., file path, URL)"
+        ),
+    ]
+    machine_id: Annotated[
+        UUID, Field(..., description="ID of the machine used for the execution")
+    ]
+    triggeredBy: Annotated[
+        UUID, Field(..., description="User ID or process that triggered the ingestion")
+    ]
+    createdAt: Annotated[
+        datetime, Field(..., description="Timestamp when the ingestion was created")
+    ]
+    status: Annotated[
+        IngestionStatus, Field(..., description="Status of the ingestion event")
+    ]
+    createdCount: Annotated[
+        int, Field(..., description="Number of new executions created")
+    ]
+    duplicateCount: Annotated[
+        int, Field(..., description="Number of duplicate executions detected")
+    ]
+    errorCount: Annotated[
+        int, Field(..., description="Number of errors encountered during ingestion")
+    ]
+    archiveSha256: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description="SHA256 hash of the ingested archive, if available",
+        ),
+    ]
