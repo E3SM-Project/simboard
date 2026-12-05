@@ -3,13 +3,14 @@
 import pytest
 from fastapi import HTTPException
 
-from app.api.source_directories import record_source_directories
 from app.features.catalog.models import SourceDirectory
 from app.features.catalog.source_directories import select_performance_source_directory
-from app.features.ingestion.api import _process_ingestion
+from app.features.ingestion.api import archive
+from app.features.ingestion.api.source_directories import record_source_directories
 from app.features.ingestion.enums import IngestionSourceType
 from app.features.ingestion.ingest import IngestArchiveResult
-from app.features.ingestion.schemas import SourceDirectoriesRequest
+from app.features.ingestion.persistence import process_ingestion
+from app.features.ingestion.schemas.source_directories import SourceDirectoriesRequest
 from app.features.user.models import UserRole
 from tests.features.catalog.test_models import (
     _create_case,
@@ -81,6 +82,9 @@ def test_source_directory_submission_rejects_normal_user(db):
     with pytest.raises(HTTPException) as exc:
         record_source_directories(_request(machine.name), db, user)
     assert exc.value.status_code == 403
+    assert exc.value.detail == (
+        "Only administrators and service accounts may record source directories."
+    )
     assert db.query(SourceDirectory).count() == 0
 
 
@@ -115,7 +119,7 @@ def test_source_directory_submission_reports_missing_owners_without_guessing(
 
 def test_duplicate_only_ingestion_persists_explicit_paths(db):
     user, machine, _, _ = _owners(db)
-    response = _process_ingestion(
+    response = process_ingestion(
         IngestArchiveResult(executions=[], created_count=0, duplicate_count=1),
         IngestionSourceType.HPC_UPLOAD,
         "/performance/case",
@@ -132,7 +136,7 @@ def test_duplicate_only_ingestion_persists_explicit_paths(db):
 
 def test_missing_paths_do_not_insert_mappings(db):
     user, machine, _, _ = _owners(db)
-    _process_ingestion(
+    process_ingestion(
         IngestArchiveResult(executions=[], created_count=0, duplicate_count=1),
         IngestionSourceType.HPC_UPLOAD,
         "/performance/case",
@@ -151,7 +155,7 @@ def test_staging_to_archive_then_late_staging_keeps_archive(db):
         ("archive", "/archive/case", "/archive/case"),
         ("staging", "/staging/another/case", "/archive/case"),
     ]:
-        response = _process_ingestion(
+        response = process_ingestion(
             IngestArchiveResult(executions=[], created_count=0, duplicate_count=1),
             IngestionSourceType.HPC_UPLOAD,
             path,
@@ -219,7 +223,7 @@ def test_explicit_ingestion_mapping_failure_rolls_back_audit(db):
     db.commit()
     initial_count = db.query(Ingestion).count()
     with pytest.raises(HTTPException) as exc:
-        _process_ingestion(
+        process_ingestion(
             IngestArchiveResult(executions=[], created_count=0, duplicate_count=1),
             IngestionSourceType.HPC_UPLOAD,
             "/performance/case",
@@ -241,7 +245,6 @@ def test_ingestion_endpoints_accept_explicit_directory_payloads(
     import json
 
     from app.api.version import API_BASE
-    from app.features.ingestion import api
     from app.features.user.manager import current_active_user
     from app.main import app
 
@@ -249,7 +252,7 @@ def test_ingestion_endpoints_accept_explicit_directory_payloads(
     user.role = UserRole.SERVICE_ACCOUNT
     monkeypatch.setitem(app.dependency_overrides, current_active_user, lambda: user)
     monkeypatch.setattr(
-        api,
+        archive,
         "_run_ingest_archive",
         lambda **kwargs: IngestArchiveResult(
             executions=[],

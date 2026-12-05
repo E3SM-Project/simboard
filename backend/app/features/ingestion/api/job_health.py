@@ -9,10 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_database_session
 from app.core.database import transaction
-from app.features.ingestion.api import (
-    _require_ingestion_state_access,
-    _resolve_machine_ids,
-    _resolve_request_machine,
+from app.features.ingestion.access import (
+    require_ingestion_state_access,
+    resolve_machine_ids,
+    resolve_request_machine,
 )
 from app.features.ingestion.job_health import (
     JobRunConflictError,
@@ -25,7 +25,7 @@ from app.features.ingestion.job_health import (
     to_job_read,
 )
 from app.features.ingestion.models import ScheduledJob
-from app.features.ingestion.schemas import (
+from app.features.ingestion.schemas.scheduled_jobs import (
     SCHEDULED_JOB_ID_PATTERN,
     ScheduledJobHealthResponse,
     ScheduledJobRead,
@@ -54,8 +54,8 @@ def get_scheduled_job_health(
 
     Each job's latest completed run lists the cases whose uploads still fail.
     """
-    _require_ingestion_state_access(user, action="read job health")
-    machine_ids = _resolve_machine_ids(db, machine_name, site_name)
+    require_ingestion_state_access(user, action="read job health")
+    machine_ids = resolve_machine_ids(db, machine_name, site_name)
 
     return ScheduledJobHealthResponse(
         jobs=summarize_job_health(db, _now(), machine_ids),
@@ -80,7 +80,7 @@ def register_scheduled_job(
             status_code=403, detail="Only administrators may register jobs."
         )
 
-    machine = _resolve_request_machine(db, payload.machine_name)
+    machine = resolve_request_machine(db, payload.machine_name)
     service_account = (
         db.query(User).filter_by(email=payload.service_account_email).first()
     )
@@ -143,7 +143,7 @@ def _get_reporting_job(
         raise HTTPException(
             status_code=403, detail="Only service accounts may report job runs."
         )
-    machine = _resolve_request_machine(db, report.machine_name)
+    machine = resolve_request_machine(db, report.machine_name)
     job = db.get(ScheduledJob, job_id)
     if job is None:
         return register_reporting_job(db, job_id, report.scan_mode, machine, user)

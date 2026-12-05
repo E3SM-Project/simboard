@@ -15,7 +15,7 @@ from app.features.ingestion.enums import (
     ScheduledJobUploadFailureCategory,
 )
 from app.features.ingestion.models import ScheduledJob, ScheduledJobRun
-from app.features.ingestion.schemas import (
+from app.features.ingestion.schemas.scheduled_jobs import (
     ScheduledJobHealthRead,
     ScheduledJobRead,
     ScheduledJobRegister,

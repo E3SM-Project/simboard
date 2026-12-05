@@ -125,6 +125,12 @@ def can_edit_managed_content(user: User | None) -> bool:
     return user.role == UserRole.USER and user.has_verified_e3sm_membership
 
 
+def require_admin_or_service_account(user: User, *, detail: str) -> None:
+    """Reject users without an administrator or service-account role."""
+    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
 def _resolve_api_token_user(
     request: Request,
     db: Session,

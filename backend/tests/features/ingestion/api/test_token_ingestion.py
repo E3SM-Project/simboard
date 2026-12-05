@@ -11,7 +11,7 @@ from app.api.version import API_BASE
 from app.common.models.base import Base
 from app.features.catalog.enums import ExecutionStatus
 from app.features.catalog.models import Case, Execution
-from app.features.catalog.schemas import ExecutionCreate
+from app.features.catalog.schemas.execution import ExecutionCreate
 from app.features.ingestion.enums import IngestionSourceType, IngestionStatus
 from app.features.ingestion.models import Ingestion
 from app.features.machine.models import Machine
@@ -142,8 +142,12 @@ class TestIngestionWithAPIToken:
 
         # Mock the necessary functions to avoid filesystem/parsing dependencies
         with (
-            patch("app.features.ingestion.api._validate_archive_path") as mock_validate,
-            patch("app.features.ingestion.api._run_ingest_archive") as mock_ingest,
+            patch(
+                "app.features.ingestion.api.archive._validate_archive_path"
+            ) as mock_validate,
+            patch(
+                "app.features.ingestion.api.archive._run_ingest_archive"
+            ) as mock_ingest,
         ):
             mock_validate.return_value = None
 
@@ -197,7 +201,9 @@ class TestIngestionWithAPIToken:
         )
         db.commit()
 
-        with patch("app.features.ingestion.api._run_ingest_archive") as mock_ingest:
+        with patch(
+            "app.features.ingestion.api.archive._run_ingest_archive"
+        ) as mock_ingest:
             mock_result = MagicMock()
             mock_result.created_count = 0
             mock_result.duplicate_count = 1
@@ -397,8 +403,12 @@ class TestIngestionWithAPIToken:
 
         # Mock the necessary functions
         with (
-            patch("app.features.ingestion.api._validate_archive_path") as mock_validate,
-            patch("app.features.ingestion.api._run_ingest_archive") as mock_ingest,
+            patch(
+                "app.features.ingestion.api.archive._validate_archive_path"
+            ) as mock_validate,
+            patch(
+                "app.features.ingestion.api.archive._run_ingest_archive"
+            ) as mock_ingest,
         ):
             mock_validate.return_value = None
 

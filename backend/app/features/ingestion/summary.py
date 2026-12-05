@@ -8,7 +8,7 @@ from sqlalchemy import distinct, func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.features.catalog.models import Case, Execution
-from app.features.ingestion.schemas import (
+from app.features.ingestion.schemas.summary import (
     IngestionSummaryDayTotals,
     IngestionSummaryMachineTotals,
     IngestionSummaryResponse,

@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 from typing import Callable
 
-from app.features.ingestion.schemas import ARCHIVE_SNAPSHOT_NAME_PATTERN
+from app.features.ingestion.schemas.archive_state import ARCHIVE_SNAPSHOT_NAME_PATTERN
 from app.scripts.ingestion.archive_ingestor_core import (
     ARCHIVE_ROOT_BASENAME,
     STAGING_ROOT_BASENAME,

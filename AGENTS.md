@@ -40,7 +40,7 @@ SimBoard is a monorepo containing two primary services:
 
 Both services follow **feature-based architecture**:
 
-- **Backend**: Domain logic in `backend/app/features/*/`, database models in `backend/app/models/`, API routes in `backend/app/api/`.
+- **Backend**: Features own their domain logic and routes under `backend/app/features/`. Reserve `backend/app/api/` for cross-cutting endpoints and API versioning. Database models live in `backend/app/models/`.
 - **Frontend**: Feature modules in `frontend/src/features/*/` with API logic in `features/*/api/` and hooks in `features/*/hooks/`. Shared UI in `frontend/src/components/shared/`.
 
 ### Architectural Boundaries
@@ -56,7 +56,7 @@ Both services follow **feature-based architecture**:
 
 - Use **`uv`** for Python environment management — never `pip` or `venv` directly.
 - Follow linting and formatting rules defined in `pyproject.toml` (Ruff for linting/formatting, mypy for type checking).
-- New endpoints go in `backend/app/api/` and are registered in `main.py`.
+- Add new feature routers under `backend/app/features/<feature>/api/` and register them in `backend/app/main.py`. Existing single-file `api.py` modules can stay in place.
 - Database migrations use Alembic: `make backend-migrate m='message'` then `make backend-upgrade`.
 - Environment variables are loaded from `.envs/local/*.env` (gitignored); templates live in `.envs/example/*.env` (committed).
 

@@ -1,6 +1,6 @@
 """Source-metadata stubs for runner tests using empty execution directories."""
 
-from app.features.ingestion.schemas import SourceDirectoryObservation
+from app.features.ingestion.schemas.source_directories import SourceDirectoryObservation
 from app.scripts.ingestion import archive_source_directories as source_module
 
 

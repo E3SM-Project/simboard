@@ -848,7 +848,7 @@ uploads before the API processes them.
 | `nginx.ingress.kubernetes.io/proxy-body-size` | `325m` |
 
 Keep this value slightly above the backend upload limit in
-`backend/app/features/ingestion/api.py` to allow multipart overhead. Update the
+`backend/app/features/ingestion/api/archive.py` to allow multipart overhead. Update the
 Ingress annotation if that backend limit changes.
 
 #### TLS tab

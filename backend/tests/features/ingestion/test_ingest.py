@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.features.catalog.enums import ArtifactKind, ExecutionStatus
 from app.features.catalog.models import Case, Execution
-from app.features.catalog.schemas import ExecutionCreate
+from app.features.catalog.schemas.execution import ExecutionCreate
 from app.features.ingestion.ingest import (
     ExecutionCreateDraft,
     _build_execution_create_draft,

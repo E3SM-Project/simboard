@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.common.models.base import Base
 from app.features.catalog.enums import SourceDirectoryKind
+from app.features.catalog.mappers import case_to_detail_out, execution_to_out
 from app.features.catalog.models import Case, Execution, SourceDirectory
+from app.features.catalog.queries import case_detail_query, execution_detail_query
 from app.features.catalog.source_directories import (
     persist_source_directory,
     select_performance_source_directory,
@@ -98,13 +100,6 @@ def test_select_performance_source_directory(entries, expected):
 
 
 def test_detail_responses_include_separate_source_directories(db, client):
-    from app.features.catalog.api import (
-        _case_detail_query,
-        _case_to_detail_out,
-        _execution_detail_query,
-        _execution_to_out,
-    )
-
     user, machine, ingestion = _create_dependencies(db)
     case = _create_case(db, machine=machine)
     execution = _create_execution(
@@ -120,11 +115,11 @@ def test_detail_responses_include_separate_source_directories(db, client):
     )
     db.expire_all()
 
-    case_response = _case_to_detail_out(
-        _case_detail_query(db).filter_by(id=case.id).one()
+    case_response = case_to_detail_out(
+        case_detail_query(db).filter_by(id=case.id).one()
     ).model_dump(by_alias=True, mode="json")
-    execution_response = _execution_to_out(
-        _execution_detail_query(db).filter_by(id=execution.id).one()
+    execution_response = execution_to_out(
+        execution_detail_query(db).filter_by(id=execution.id).one()
     ).model_dump(by_alias=True, mode="json")
     assert [
         (item["kind"], item["path"]) for item in case_response["sourceDirectories"]
@@ -163,8 +158,6 @@ def test_detail_responses_include_separate_source_directories(db, client):
 
 
 def test_detail_responses_include_null_for_missing_directory(db):
-    from app.features.catalog.api import _case_to_detail_out, _execution_to_out
-
     user, machine, ingestion = _create_dependencies(db)
     case = _create_case(db, machine=machine)
     execution = _create_execution(
@@ -175,13 +168,11 @@ def test_detail_responses_include_null_for_missing_directory(db):
         execution_id="123.250101-000000",
     )
     assert (
-        _case_to_detail_out(case).model_dump(by_alias=True)[
-            "performanceSourceDirectory"
-        ]
+        case_to_detail_out(case).model_dump(by_alias=True)["performanceSourceDirectory"]
         is None
     )
     assert (
-        _execution_to_out(execution).model_dump(by_alias=True)[
+        execution_to_out(execution).model_dump(by_alias=True)[
             "performanceSourceDirectory"
         ]
         is None

@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from app.common.model_dates import normalize_model_date
 from app.features.catalog.enums import ExecutionStatus
 from app.features.catalog.models import Execution
-from app.features.catalog.schemas import (
+from app.features.catalog.schemas.case import (
     CaseHashConfigurationOut,
     ConfigurationFieldOut,
     ConfigurationObservationOut,

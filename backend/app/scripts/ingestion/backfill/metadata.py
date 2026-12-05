@@ -22,7 +22,7 @@ from app.features.ingestion.parsers.parser import (
     _find_spec_matches,
     _parse_all_files,
 )
-from app.features.ingestion.schemas import SourceDirectoryObservation
+from app.features.ingestion.schemas.source_directories import SourceDirectoryObservation
 from app.features.ingestion.v3_classification import (
     CHRYSALIS_MACHINE_NAME,
     V3_CASE_NAMES,

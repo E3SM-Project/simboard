@@ -1,7 +1,6 @@
 import hashlib
 import tempfile
 from collections import defaultdict
-from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, NoReturn
 from uuid import UUID
@@ -20,15 +19,18 @@ from fastapi import (
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import func, or_, tuple_
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_database_session
 from app.common.utils import _normalize_hpc_username
 from app.core.config import settings
 from app.core.database import transaction
 from app.features.catalog.enums import CaseSimulationType
-from app.features.catalog.models import Artifact, Case, Execution, ExternalLink
-from app.features.catalog.schemas import ExecutionCreate
+from app.features.catalog.models import Execution
+from app.features.ingestion.access import (
+    require_ingestion_state_access,
+    resolve_request_machine,
+)
 from app.features.ingestion.ingest import (
     CaseIdentity,
     IngestArchiveResult,
@@ -41,7 +43,8 @@ from app.features.ingestion.models import (
     IngestionSourceType,
 )
 from app.features.ingestion.parsers.parser import ArchiveValidationError
-from app.features.ingestion.schemas import (
+from app.features.ingestion.persistence import process_ingestion
+from app.features.ingestion.schemas.archive_state import (
     ArchiveCheckpointEntry,
     ArchiveCheckpointListResponse,
     ArchiveCheckpointsRequest,
@@ -49,47 +52,30 @@ from app.features.ingestion.schemas import (
     ExecutionDiscoveryResultEntry,
     ExecutionDiscoveryResultsRequest,
     ExecutionDiscoveryResultsResponse,
-    IngestFromHpcUploadRequest,
-    IngestFromPathRequest,
-    IngestionCreate,
-    IngestionExecutionSummary,
-    IngestionResponse,
     IngestionStateCase,
     IngestionStateResponse,
-    IngestionStatus,
-    SourceDirectoryObservation,
 )
-from app.features.ingestion.source_directories import persist_observed_directories
+from app.features.ingestion.schemas.ingest import (
+    IngestFromHpcUploadRequest,
+    IngestFromPathRequest,
+    IngestionResponse,
+)
+from app.features.ingestion.schemas.source_directories import SourceDirectoryObservation
 from app.features.ingestion.v3_classification import (
     CHRYSALIS_MACHINE_NAME,
     V3_CASE_NAMES,
 )
-from app.features.machine.models import Machine
-from app.features.machine.utils import resolve_machine_by_name
-from app.features.site.models import Site
 from app.features.user.manager import current_active_user
-from app.features.user.models import User, UserRole
+from app.features.user.models import User
 
 router = APIRouter(prefix="/ingestions", tags=["Ingestions"])
 
 # Keep this below the NGINX Ingress body-size limit to allow multipart overhead.
 MAX_UPLOAD_SIZE_BYTES = 320 * 1024 * 1024
-# Report endpoints span at most 90 UTC days; job runs are retained that long.
-MAX_REPORT_RANGE_DAYS = 90
 STATEFUL_INGESTION_SOURCE_TYPES = (
     IngestionSourceType.HPC_PATH,
     IngestionSourceType.HPC_UPLOAD,
 )
-
-
-def _require_ingestion_state_access(
-    user: User, *, action: str = "manage ingestion state"
-) -> None:
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Only administrators and service accounts may {action}.",
-        )
 
 
 @router.get(
@@ -105,8 +91,8 @@ def get_archive_checkpoints(
     user: User = Depends(current_active_user),
 ) -> ArchiveCheckpointListResponse:
     """Return completed immutable archive snapshots."""
-    _require_ingestion_state_access(user)
-    machine = _resolve_request_machine(db, machine_name)
+    require_ingestion_state_access(user)
+    machine = resolve_request_machine(db, machine_name)
     query = db.query(ArchiveScanCheckpoint).filter(
         ArchiveScanCheckpoint.machine_id == machine.id,
         ArchiveScanCheckpoint.archive_name == archive_name,
@@ -146,8 +132,8 @@ def persist_archive_checkpoints(
     user: User = Depends(current_active_user),
 ) -> ArchiveCheckpointsResponse:
     """Idempotently record fully resolved immutable archive snapshots."""
-    _require_ingestion_state_access(user)
-    machine = _resolve_request_machine(db, payload.machine_name)
+    require_ingestion_state_access(user)
+    machine = resolve_request_machine(db, payload.machine_name)
     unique_snapshots = {
         (snapshot.archive_month, snapshot.snapshot_name)
         for snapshot in payload.snapshots
@@ -189,13 +175,9 @@ def persist_execution_discovery_results(
     user: User = Depends(current_active_user),
 ) -> ExecutionDiscoveryResultsResponse:
     """Refresh discovery outcomes and errors after current metadata validation."""
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only administrators and service accounts may persist discovery results.",
-        )
+    require_ingestion_state_access(user, action="persist discovery results")
 
-    machine = _resolve_request_machine(db, payload.machine_name)
+    machine = resolve_request_machine(db, payload.machine_name)
     unique_results = {
         (result.case_identity, result.execution_id): result
         for result in payload.results
@@ -306,13 +288,9 @@ def ingest_from_path(
         Response model summarizing ingestion results, including counts,
         created executions, and any recorded errors.
     """
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only administrators and service accounts may ingest from filesystem paths.",
-        )
+    require_ingestion_state_access(user, action="ingest from filesystem paths")
 
-    machine = _resolve_request_machine(db, payload.machine_name)
+    machine = resolve_request_machine(db, payload.machine_name)
 
     archive_path = Path(payload.archive_path)
     _validate_archive_path(archive_path)
@@ -326,7 +304,7 @@ def ingest_from_path(
             selected_execution_ids=payload.selected_execution_ids,
         )
 
-    result = _process_ingestion(
+    result = process_ingestion(
         ingest_result=ingest_result,
         source_type=IngestionSourceType.HPC_PATH,
         source_reference=str(archive_path),
@@ -401,7 +379,7 @@ def ingest_from_upload(
         Response model summarizing ingestion results, including counts,
         created executions, and any recorded errors.
     """
-    machine = _resolve_request_machine(db, machine_name)
+    machine = resolve_request_machine(db, machine_name)
 
     _validate_upload_file(file)
     filename = file.filename
@@ -424,7 +402,7 @@ def ingest_from_upload(
         if ingest_result.errors:
             _raise_archive_validation_error(ingest_result.errors)
 
-        response = _process_ingestion(
+        response = process_ingestion(
             ingest_result=ingest_result,
             source_type=IngestionSourceType.BROWSER_UPLOAD,
             source_reference=filename,
@@ -499,14 +477,7 @@ def ingest_from_hpc_upload(
         Authenticated user who initiated the ingestion, used for permission
         checks and recorded as the trigger of the ingestion.
     """
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                "Only administrators and service accounts may upload automated "
-                "HPC archives."
-            ),
-        )
+    require_ingestion_state_access(user, action="upload automated HPC archives")
 
     # Direct unit-test and internal function calls use FastAPI's ``Form``
     # placeholder when this optional argument is omitted.
@@ -530,7 +501,7 @@ def ingest_from_hpc_upload(
         hpc_username=hpc_username,
         processed_execution_ids=processed_execution_ids,
     )
-    machine = _resolve_request_machine(db, payload.machine_name)
+    machine = resolve_request_machine(db, payload.machine_name)
     _validate_v3_production_classification(
         simulation_type, Path(payload.case_path).name, machine.name
     )
@@ -561,7 +532,7 @@ def ingest_from_hpc_upload(
 
         _validate_single_case_upload_ingest_result(ingest_result, payload.case_path)
 
-        return _process_ingestion(
+        return process_ingestion(
             ingest_result=ingest_result,
             source_type=IngestionSourceType.HPC_UPLOAD,
             source_reference=payload.case_path,
@@ -600,57 +571,11 @@ def get_ingestion_state(
     user: User = Depends(current_active_user),
 ) -> IngestionStateResponse:
     """Return known ingested execution IDs for one machine."""
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only administrators and service accounts may read ingestion state.",
-        )
+    require_ingestion_state_access(user, action="read ingestion state")
 
-    machine = _resolve_request_machine(db, machine_name)
+    machine = resolve_request_machine(db, machine_name)
 
     return _build_ingestion_state_response(db, machine.id, machine.name)
-
-
-def _resolve_request_machine(db: Session, machine_name: str):
-    machine = resolve_machine_by_name(db, machine_name)
-    if not machine:
-        raise HTTPException(
-            status_code=404, detail=f"Machine '{machine_name}' not found."
-        )
-
-    return machine
-
-
-def _validate_report_date_range(start_date: date, end_date: date) -> None:
-    """Reject report ranges that are empty, reversed, or over 90 days."""
-    if not 0 < (end_date - start_date).days <= MAX_REPORT_RANGE_DAYS:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Date range must span between 1 and {MAX_REPORT_RANGE_DAYS} days.",
-        )
-
-
-def _resolve_machine_ids(
-    db: Session, machine_name: str | None, site_name: str | None
-) -> list[UUID] | None:
-    """Return IDs of machines matching both optional filters; None means all."""
-    if machine_name is None and site_name is None:
-        return None
-
-    query = db.query(Machine.id)
-    if machine_name is not None:
-        query = query.filter(
-            Machine.id == _resolve_request_machine(db, machine_name).id
-        )
-    if site_name is not None:
-        site = db.query(Site).filter(func.lower(Site.name) == site_name.lower()).first()
-        if site is None:
-            raise HTTPException(
-                status_code=404, detail=f"Site '{site_name}' not found."
-            )
-        query = query.filter(Machine.site_id == site.id)
-
-    return [machine_id for (machine_id,) in query.all()]
 
 
 def _build_hpc_upload_payload(
@@ -803,25 +728,6 @@ def _build_ingestion_state_response(
     )
 
 
-def _successful_processed_execution_ids(
-    execution_ids: list[str] | None, errors: list[dict[str, str]]
-) -> list[str] | None:
-    """Keep failure audits from marking rejected executions successfully processed."""
-    if execution_ids is None:
-        return None
-    rejected_ids = {
-        Path(error["execution_dir"]).name
-        for error in errors
-        if "execution_dir" in error
-    }
-
-    return [
-        execution_id
-        for execution_id in execution_ids
-        if execution_id not in rejected_ids
-    ]
-
-
 def _compute_execution_fingerprint(execution_ids: list[str]) -> str:
     digest = hashlib.sha256()
 
@@ -952,143 +858,6 @@ def _validate_single_case_upload_ingest_result(
     )
 
 
-def _process_ingestion(
-    ingest_result: IngestArchiveResult,
-    source_type: IngestionSourceType,
-    source_reference: str,
-    machine_id: UUID,
-    user: User,
-    archive_sha256: str | None,
-    db: Session,
-    hpc_username: str | None = None,
-    processed_execution_ids: list[str] | None = None,
-    case_simulation_type: CaseSimulationType | None = None,
-    case_name_for_simulation_type: str | None = None,
-    hpc_username_for_simulation_type: str | None = None,
-    source_directories: list[SourceDirectoryObservation] | None = None,
-) -> IngestionResponse:
-    """Finalize and persist an ingestion operation.
-
-    This function completes the ingestion workflow after archive parsing has
-    succeeded. It determines ingestion status, persists execution records and
-    ingestion metadata within a transactional boundary, and returns a structured
-    response model.
-
-    Parameters
-    ----------
-    ingest_result : IngestArchiveResult
-        Structured result produced by the archive ingestion step, including
-        parsed executions, duplicate counts, and per-execution errors.
-    source_type : IngestionSourceType
-        Enumeration indicating the ingestion source (e.g., HPC_PATH,
-        HPC_UPLOAD).
-    source_reference : str
-        Identifier for the ingestion source, such as a filesystem path
-        or uploaded filename.
-    machine_id : UUID
-        Identifier of the machine associated with this ingestion.
-    user : User
-        Authenticated user who initiated the ingestion.
-    archive_sha256 : str
-        SHA256 checksum of the processed archive.
-    db : Session
-        Active SQLAlchemy database session used for persistence.
-    hpc_username : str | None, optional
-        HPC username for provenance (trusted, informational only)
-
-    Returns
-    -------
-    IngestionResponse
-        Response model summarizing ingestion results, including counts,
-        created executions, and any recorded errors.
-    """
-    error_count = len(ingest_result.errors)
-    status_value = _resolve_ingestion_status(ingest_result.created_count, error_count)
-
-    with transaction(db):
-        ingestion_create = IngestionCreate(
-            source_type=source_type.value,
-            source_reference=source_reference,
-            machine_id=machine_id,
-            triggered_by=user.id,
-            status=status_value,
-            created_count=ingest_result.created_count,
-            duplicate_count=ingest_result.duplicate_count,
-            error_count=error_count,
-            archive_sha256=archive_sha256,
-            processed_execution_ids=_successful_processed_execution_ids(
-                processed_execution_ids, ingest_result.errors
-            ),
-        )
-        ingestion = Ingestion(
-            **ingestion_create.model_dump(),
-            created_at=datetime.now(timezone.utc),
-        )
-        db.add(ingestion)
-        db.flush()
-
-        created_executions = _persist_executions(
-            ingestion.id, ingest_result.executions, db, user, hpc_username
-        )
-        if source_directories:
-            try:
-                persist_observed_directories(db, machine_id, source_directories)
-            except ValueError as exc:
-                raise HTTPException(status_code=409, detail=str(exc)) from exc
-        if (
-            case_simulation_type is not None
-            and (
-                case_name_for_simulation_type,
-                machine_id,
-                hpc_username_for_simulation_type,
-            )
-            in ingest_result.case_identities
-        ):
-            _set_ingested_case_simulation_type(
-                machine_id,
-                case_name_for_simulation_type,
-                hpc_username_for_simulation_type,
-                case_simulation_type,
-                db,
-            )
-
-    return IngestionResponse(
-        created_count=ingest_result.created_count,
-        duplicate_count=ingest_result.duplicate_count,
-        executions=_build_ingestion_execution_summaries(created_executions, db),
-        errors=ingest_result.errors,
-    )
-
-
-def _set_ingested_case_simulation_type(
-    machine_id: UUID,
-    case_name: str | None,
-    hpc_username: str | None,
-    simulation_type: CaseSimulationType,
-    db: Session,
-) -> None:
-    """Classify one case identity after trusted specialized ingestion.
-
-    The source case path remains available even when every submitted execution
-    was a duplicate, allowing a rerun to classify already-ingested cases.
-    """
-    if not case_name or not hpc_username:
-        return
-
-    (
-        db.query(Case)
-        .filter(
-            Case.machine_id == machine_id,
-            Case.name == case_name,
-            Case.hpc_username == hpc_username,
-            Case.simulation_type.is_(None),
-        )
-        .update(
-            {Case.simulation_type: simulation_type.value}, synchronize_session=False
-        )
-    )
-
-
 def _validate_v3_production_classification(
     simulation_type: CaseSimulationType | None,
     case_name: str,
@@ -1110,111 +879,3 @@ def _validate_v3_production_classification(
                 "production allowlist."
             ),
         )
-
-
-def _resolve_ingestion_status(created_count: int, error_count: int) -> str:
-    if error_count == 0:
-        return IngestionStatus.SUCCESS.value
-
-    if error_count > 0 and created_count > 0:
-        return IngestionStatus.PARTIAL.value
-
-    return IngestionStatus.FAILED.value
-
-
-def _persist_executions(
-    ingestion_id: UUID,
-    executions: list[ExecutionCreate],
-    db: Session,
-    user: User,
-    hpc_username: str | None = None,
-) -> list[Execution]:
-    """Persist execution records with artifacts and links to the database.
-
-    Parameters
-    ----------
-    ingestion_id : UUID
-        Identifier of the parent ingestion record to associate with each
-        execution.
-    executions : list[ExecutionCreate]
-        List of execution data to persist, including nested artifacts and
-        links.
-    db : Session
-        Active SQLAlchemy database session used for persistence.
-    user : User
-        Authenticated user who initiated the ingestion, set as creator and
-        last updater of each execution record.
-    hpc_username : str | None, optional
-        HPC username for provenance (trusted, informational only)
-    """
-    now = datetime.now(timezone.utc)
-    created_executions: list[Execution] = []
-
-    for execution_create in executions:
-        data = execution_create.model_dump(
-            by_alias=False,
-            exclude={"artifacts", "links", "created_by", "last_updated_by"},
-            exclude_unset=True,
-        )
-
-        execution = Execution(
-            **data,
-            ingestion_id=ingestion_id,
-            created_by=user.id,
-            last_updated_by=user.id,
-            created_at=now,
-            updated_at=now,
-        )
-
-        if execution_create.artifacts:
-            for artifact in execution_create.artifacts:
-                artifact_data = artifact.model_dump(
-                    by_alias=False,
-                    exclude_unset=True,
-                )
-                artifact_data["uri"] = str(artifact.uri)
-                execution.artifacts.append(Artifact(**artifact_data))
-
-        if execution_create.links:
-            for link in execution_create.links:
-                link_data = link.model_dump(
-                    by_alias=False,
-                    exclude_unset=True,
-                )
-                link_data["url"] = str(link.url)
-                execution.links.append(ExternalLink(**link_data))
-
-        db.add(execution)
-        created_executions.append(execution)
-
-    db.flush()
-    return created_executions
-
-
-def _build_ingestion_execution_summaries(
-    created_executions: list[Execution], db: Session
-) -> list[IngestionExecutionSummary]:
-    if not created_executions:
-        return []
-
-    case_ids = list({execution.case_id for execution in created_executions})
-    cases = {
-        case.id: case
-        for case in db.query(Case)
-        .options(joinedload(Case.machine))
-        .filter(Case.id.in_(case_ids))
-        .all()
-    }
-
-    return [
-        IngestionExecutionSummary(
-            id=execution.id,
-            case_id=execution.case_id,
-            case_name=cases[execution.case_id].name,
-            machine_name=cases[execution.case_id].machine.name,
-            hpc_username=cases[execution.case_id].hpc_username,
-            execution_id=execution.execution_id,
-        )
-        for execution in created_executions
-        if execution.id is not None and execution.case_id in cases
-    ]

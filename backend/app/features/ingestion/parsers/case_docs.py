@@ -3,7 +3,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from app.common.model_dates import add_model_date, normalize_model_date
-from app.features.catalog.schemas import KNOWN_EXPERIMENT_TYPES
+from app.features.catalog.schemas.common import KNOWN_EXPERIMENT_TYPES
 from app.features.ingestion.parsers.utils import _open_text
 
 

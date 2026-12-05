@@ -12,7 +12,7 @@ from app.features.catalog.case_summary import (
 )
 from app.features.catalog.enums import ExecutionStatus
 from app.features.catalog.models import Execution
-from app.features.catalog.schemas import CaseDetailOut
+from app.features.catalog.schemas.case import CaseDetailOut
 
 
 def test_baselines_are_per_field_with_provenance_and_differences():

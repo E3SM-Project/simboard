@@ -12,7 +12,7 @@ from app.features.ingestion.parsers.parser import (
     _locate_metadata_files,
     _parse_all_files,
 )
-from app.features.ingestion.schemas import SourceDirectoryObservation
+from app.features.ingestion.schemas.source_directories import SourceDirectoryObservation
 from app.features.machine.utils import parse_machine_name
 from app.scripts.ingestion.archive_client import (
     _build_json_request,

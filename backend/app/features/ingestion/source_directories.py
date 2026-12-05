@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.features.catalog.models import Case, Execution
 from app.features.catalog.source_directories import persist_source_directory
-from app.features.ingestion.schemas import SourceDirectoryObservation
+from app.features.ingestion.schemas.source_directories import SourceDirectoryObservation
 
 
 def persist_observed_directories(
