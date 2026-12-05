@@ -28,7 +28,6 @@ from app.features.ingestion.api import (
     _build_hpc_upload_payload,
     _build_ingestion_state_response,
     _normalize_processed_execution_ids,
-    _resolve_ingestion_status,
     _run_ingest_archive,
     _save_uploaded_file_and_hash,
     _validate_archive_path,
@@ -51,6 +50,7 @@ from app.features.ingestion.models import (
 )
 from app.features.ingestion.parsers.parser import ArchiveValidationError
 from app.features.ingestion.parsers.types import ParsedExecution
+from app.features.ingestion.persistence import _resolve_ingestion_status
 from app.features.ingestion.schemas import (
     ArchiveCheckpointsRequest,
     ExecutionDiscoveryResultsRequest,
@@ -3502,7 +3502,7 @@ class TestIngestionApiCoverage:
                 ),
             ),
             patch(
-                "app.features.ingestion.api._process_ingestion",
+                "app.features.ingestion.api.process_ingestion",
                 return_value=response,
             ),
         ):
@@ -3599,7 +3599,7 @@ class TestIngestionApiCoverage:
                 ),
             ),
             patch(
-                "app.features.ingestion.api._process_ingestion",
+                "app.features.ingestion.api.process_ingestion",
                 return_value=response,
             ),
         ):

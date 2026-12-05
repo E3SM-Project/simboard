@@ -9,10 +9,10 @@ from sqlalchemy import Subquery, distinct, func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_database_session
-from app.features.ingestion.api import (
-    _require_ingestion_state_access,
-    _resolve_machine_ids,
-    _validate_report_date_range,
+from app.features.ingestion.access import (
+    require_ingestion_state_access,
+    resolve_machine_ids,
+    validate_report_date_range,
 )
 from app.features.ingestion.enums import ExecutionDiscoveryOutcome
 from app.features.ingestion.models import ExecutionDiscoveryResult
@@ -61,10 +61,10 @@ def get_rejected_executions(
     ``new_in_range`` counts rejections first detected in [start_date, end_date),
     using UTC days. Groups with the most new rejections come first.
     """
-    _require_ingestion_state_access(user, action="read rejected executions")
-    _validate_report_date_range(start_date, end_date)
+    require_ingestion_state_access(user, action="read rejected executions")
+    validate_report_date_range(start_date, end_date)
 
-    rejections = _rejections_subquery(_resolve_machine_ids(db, machine_name, site_name))
+    rejections = _rejections_subquery(resolve_machine_ids(db, machine_name, site_name))
     keys = (
         rejections.c.site_name,
         rejections.c.outcome,

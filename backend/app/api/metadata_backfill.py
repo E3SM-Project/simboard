@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.common.dependencies import get_database_session
 from app.core.database import transaction
 from app.features.catalog.models import Case, Execution
-from app.features.ingestion.api import _require_ingestion_state_access
+from app.features.ingestion.access import require_ingestion_state_access
 from app.features.ingestion.metadata_backfill import (
     MetadataUpdate,
     stored_values,
@@ -39,7 +39,7 @@ def list_records(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=500),
 ) -> dict:
-    _require_ingestion_state_access(user)
+    require_ingestion_state_access(user)
     query = _existing_executions(db, machine_name)
 
     if case_name:
@@ -91,7 +91,7 @@ def backfill_record(
     db: Annotated[Session, Depends(get_database_session)],
     user: Annotated[User, Depends(current_active_user)],
 ) -> dict:
-    _require_ingestion_state_access(user)
+    require_ingestion_state_access(user)
 
     with transaction(db):
         row = (
