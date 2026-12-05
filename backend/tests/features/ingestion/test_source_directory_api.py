@@ -81,6 +81,9 @@ def test_source_directory_submission_rejects_normal_user(db):
     with pytest.raises(HTTPException) as exc:
         record_source_directories(_request(machine.name), db, user)
     assert exc.value.status_code == 403
+    assert exc.value.detail == (
+        "Only administrators and service accounts may record source directories."
+    )
     assert db.query(SourceDirectory).count() == 0
 
 

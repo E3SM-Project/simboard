@@ -969,6 +969,9 @@ class TestExecutionDiscoveryResultsEndpoint:
         )
 
         assert response.status_code == 403
+        assert response.json()["detail"] == (
+            "Only administrators and service accounts may persist discovery results."
+        )
 
     def test_blank_machine_name_is_rejected(self, client) -> None:
         response = client.post(

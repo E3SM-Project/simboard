@@ -21,8 +21,11 @@ from app.features.catalog.schemas import (
     DiagnosticsScannerLinkRequest,
 )
 from app.features.machine.utils import resolve_machine_by_name
-from app.features.user.manager import current_active_user
-from app.features.user.models import User, UserRole
+from app.features.user.manager import (
+    current_active_user,
+    require_admin_or_service_account,
+)
+from app.features.user.models import User
 
 diagnostics_router = APIRouter(prefix="/diagnostics", tags=["Diagnostics"])
 
@@ -44,11 +47,9 @@ def link_case_diagnostics(
     user: User = Depends(current_active_user),
 ) -> None:
     """Resolve one case and upsert case-scoped diagnostic links."""
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only administrators and service accounts may link diagnostics.",
-        )
+    require_admin_or_service_account(
+        user, detail="Only administrators and service accounts may link diagnostics."
+    )
 
     case_id = _resolve_case_id_for_diagnostics_link(
         db=db,
@@ -206,11 +207,9 @@ def _resolve_case_id_for_diagnostics_link(
 
 
 def _require_diagnostics_scanner_role(user: User) -> None:
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=403,
-            detail="Scanner access requires an administrator or service account.",
-        )
+    require_admin_or_service_account(
+        user, detail="Scanner access requires an administrator or service account."
+    )
 
 
 def _unsafe_archive_relative_path(value: str) -> bool:

@@ -3,7 +3,6 @@ from uuid import UUID
 
 from fastapi import (
     HTTPException,
-    status,
 )
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -11,7 +10,8 @@ from sqlalchemy.orm import Session
 from app.features.machine.models import Machine
 from app.features.machine.utils import resolve_machine_by_name
 from app.features.site.models import Site
-from app.features.user.models import User, UserRole
+from app.features.user.manager import require_admin_or_service_account
+from app.features.user.models import User
 
 # Report endpoints span at most 90 UTC days; job runs are retained that long.
 MAX_REPORT_RANGE_DAYS = 90
@@ -20,11 +20,9 @@ MAX_REPORT_RANGE_DAYS = 90
 def require_ingestion_state_access(
     user: User, *, action: str = "manage ingestion state"
 ) -> None:
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Only administrators and service accounts may {action}.",
-        )
+    require_admin_or_service_account(
+        user, detail=f"Only administrators and service accounts may {action}."
+    )
 
 
 def resolve_request_machine(db: Session, machine_name: str):

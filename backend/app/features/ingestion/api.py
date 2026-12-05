@@ -64,7 +64,7 @@ from app.features.ingestion.v3_classification import (
     V3_CASE_NAMES,
 )
 from app.features.user.manager import current_active_user
-from app.features.user.models import User, UserRole
+from app.features.user.models import User
 
 router = APIRouter(prefix="/ingestions", tags=["Ingestions"])
 
@@ -173,11 +173,7 @@ def persist_execution_discovery_results(
     user: User = Depends(current_active_user),
 ) -> ExecutionDiscoveryResultsResponse:
     """Refresh discovery outcomes and errors after current metadata validation."""
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only administrators and service accounts may persist discovery results.",
-        )
+    require_ingestion_state_access(user, action="persist discovery results")
 
     machine = resolve_request_machine(db, payload.machine_name)
     unique_results = {
@@ -290,11 +286,7 @@ def ingest_from_path(
         Response model summarizing ingestion results, including counts,
         created executions, and any recorded errors.
     """
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only administrators and service accounts may ingest from filesystem paths.",
-        )
+    require_ingestion_state_access(user, action="ingest from filesystem paths")
 
     machine = resolve_request_machine(db, payload.machine_name)
 
@@ -483,14 +475,7 @@ def ingest_from_hpc_upload(
         Authenticated user who initiated the ingestion, used for permission
         checks and recorded as the trigger of the ingestion.
     """
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                "Only administrators and service accounts may upload automated "
-                "HPC archives."
-            ),
-        )
+    require_ingestion_state_access(user, action="upload automated HPC archives")
 
     # Direct unit-test and internal function calls use FastAPI's ``Form``
     # placeholder when this optional argument is omitted.
@@ -584,11 +569,7 @@ def get_ingestion_state(
     user: User = Depends(current_active_user),
 ) -> IngestionStateResponse:
     """Return known ingested execution IDs for one machine."""
-    if user.role not in (UserRole.ADMIN, UserRole.SERVICE_ACCOUNT):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only administrators and service accounts may read ingestion state.",
-        )
+    require_ingestion_state_access(user, action="read ingestion state")
 
     machine = resolve_request_machine(db, machine_name)
 
