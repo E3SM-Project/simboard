@@ -24,7 +24,7 @@ from app.core.config import settings
 from app.features.catalog.enums import ArtifactKind
 from app.features.catalog.models import Case, Execution
 from app.features.catalog.schemas import ExecutionCreate
-from app.features.ingestion.api import (
+from app.features.ingestion.api.archive import (
     _build_hpc_upload_payload,
     _build_ingestion_state_response,
     _normalize_processed_execution_ids,
@@ -147,7 +147,7 @@ def test_error_free_noop_ingestion_records_success(
     payload = {"machine_name": machine.name}
 
     with patch(
-        "app.features.ingestion.api.ingest_archive",
+        "app.features.ingestion.api.archive.ingest_archive",
         return_value=IngestArchiveResult(
             executions=[], created_count=0, duplicate_count=duplicate_count, errors=[]
         ),
@@ -1683,7 +1683,7 @@ class TestIngestFromPathEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -1706,7 +1706,7 @@ class TestIngestFromPathEndpoint:
         payload = {"archive_path": str(archive_path), "machine_name": machine.name}
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             side_effect=ValueError("Duplicate execution"),
         ):
             res = client.post(f"{API_BASE}/ingestions/from-path", json=payload)
@@ -1764,7 +1764,7 @@ class TestIngestFromPathEndpoint:
         mock_errors = [{"file": "sim2.json", "error": "Invalid format"}]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=2,
@@ -1835,7 +1835,7 @@ class TestIngestFromPathEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -1872,7 +1872,7 @@ class TestIngestFromPathEndpoint:
         }
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=[],
                 created_count=0,
@@ -1916,7 +1916,7 @@ class TestIngestFromPathEndpoint:
         payload = {"archive_path": str(archive_path), "machine_name": machine.name}
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             side_effect=RuntimeError("processing failed"),
         ):
             res = client.post(f"{API_BASE}/ingestions/from-path", json=payload)
@@ -1977,7 +1977,7 @@ class TestIngestFromPathEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -2030,7 +2030,7 @@ class TestIngestFromUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -2081,7 +2081,7 @@ class TestIngestFromUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -2157,7 +2157,7 @@ class TestIngestFromUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -2216,7 +2216,7 @@ class TestIngestFromUploadEndpoint:
         mock_errors = [{"file": "sim2.json", "error": "Invalid format"}]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -2257,7 +2257,7 @@ class TestIngestFromUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=[], created_count=0, duplicate_count=0, errors=mock_errors
             ),
@@ -2382,7 +2382,7 @@ class TestIngestFromUploadEndpoint:
         payload = {"archive_path": str(archive_path), "machine_name": machine.name}
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             side_effect=LookupError("Machine not found"),
         ):
             res = client.post(f"{API_BASE}/ingestions/from-path", json=payload)
@@ -2466,7 +2466,7 @@ class TestIngestFromUploadEndpoint:
         payload = {"archive_path": str(archive_path), "machine_name": machine.name}
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             side_effect=RuntimeError("Unexpected error"),
         ):
             res = client.post(f"{API_BASE}/ingestions/from-path", json=payload)
@@ -2496,7 +2496,7 @@ class TestIngestFromUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=[], created_count=0, duplicate_count=0, errors=mock_errors
             ),
@@ -2592,7 +2592,7 @@ class TestIngestFromUploadEndpoint:
 
         with (
             patch(
-                "app.features.ingestion.api.MAX_UPLOAD_SIZE_BYTES",
+                "app.features.ingestion.api.archive.MAX_UPLOAD_SIZE_BYTES",
                 10,
             ),
             pytest.raises(HTTPException) as exc_info,
@@ -2618,7 +2618,7 @@ class TestIngestFromUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             side_effect=ArchiveValidationError(validation_errors),
         ):
             res = client.post(
@@ -2644,7 +2644,7 @@ class TestIngestFromUploadEndpoint:
         unique_filename = f"lookup_error_{uuid.uuid4().hex[:8]}.zip"
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             side_effect=LookupError("Machine not found in upload"),
         ):
             res = client.post(
@@ -2667,7 +2667,7 @@ class TestIngestFromUploadEndpoint:
         unique_filename = f"generic_error_{uuid.uuid4().hex[:8]}.zip"
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             side_effect=RuntimeError("Unexpected upload error"),
         ):
             res = client.post(
@@ -2717,7 +2717,7 @@ class TestIngestFromUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -2772,7 +2772,7 @@ class TestIngestFromUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -2848,7 +2848,7 @@ class TestIngestFromUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -2905,7 +2905,7 @@ class TestIngestFromUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -3034,7 +3034,7 @@ class TestIngestFromHpcUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=1,
@@ -3080,7 +3080,7 @@ class TestIngestFromHpcUploadEndpoint:
         case = _create_case(db, "v3.LR.piControl", machine=machine)
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=[],
                 created_count=0,
@@ -3118,7 +3118,7 @@ class TestIngestFromHpcUploadEndpoint:
         case = _create_case(db, "v3.LR.piControl", machine=machine)
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=[], created_count=0, duplicate_count=1, errors=[]
             ),
@@ -3162,7 +3162,7 @@ class TestIngestFromHpcUploadEndpoint:
         db.flush()
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=[],
                 created_count=0,
@@ -3259,7 +3259,7 @@ class TestIngestFromHpcUploadEndpoint:
         assert machine is not None
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=[],
                 created_count=0,
@@ -3333,7 +3333,7 @@ class TestIngestFromHpcUploadEndpoint:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=IngestArchiveResult(
                 executions=mock_executions,
                 created_count=2,
@@ -3372,7 +3372,7 @@ class TestIngestionApiCoverage:
             _InvalidSchema.model_validate({"value": "not-an-int"})
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             side_effect=validation_exc.value,
         ):
             with pytest.raises(HTTPException) as exc_info:
@@ -3392,7 +3392,7 @@ class TestIngestionApiCoverage:
         )
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             return_value=expected_result,
         ) as mock_ingest_archive:
             result = _run_ingest_archive(
@@ -3427,7 +3427,7 @@ class TestIngestionApiCoverage:
         ]
 
         with patch(
-            "app.features.ingestion.api.ingest_archive",
+            "app.features.ingestion.api.archive.ingest_archive",
             side_effect=ArchiveValidationError(validation_errors),
         ):
             with pytest.raises(HTTPException) as exc_info:
@@ -3456,7 +3456,8 @@ class TestIngestionApiCoverage:
         upload_file = UploadFile(file=BytesIO(b"archive-bytes"), filename=None)
 
         with patch(
-            "app.features.ingestion.api._validate_upload_file", return_value=None
+            "app.features.ingestion.api.archive._validate_upload_file",
+            return_value=None,
         ):
             with pytest.raises(HTTPException) as exc_info:
                 ingest_from_upload(
@@ -3489,14 +3490,15 @@ class TestIngestionApiCoverage:
 
         with (
             patch(
-                "app.features.ingestion.api._validate_upload_file", return_value=None
+                "app.features.ingestion.api.archive._validate_upload_file",
+                return_value=None,
             ),
             patch(
-                "app.features.ingestion.api._save_uploaded_file_and_hash",
+                "app.features.ingestion.api.archive._save_uploaded_file_and_hash",
                 return_value="deadbeef",
             ),
             patch(
-                "app.features.ingestion.api._run_ingest_archive",
+                "app.features.ingestion.api.archive._run_ingest_archive",
                 return_value=IngestArchiveResult(
                     executions=[],
                     created_count=0,
@@ -3505,7 +3507,7 @@ class TestIngestionApiCoverage:
                 ),
             ),
             patch(
-                "app.features.ingestion.api.process_ingestion",
+                "app.features.ingestion.api.archive.process_ingestion",
                 return_value=response,
             ),
         ):
@@ -3550,7 +3552,8 @@ class TestIngestionApiCoverage:
         upload_file = UploadFile(file=BytesIO(b"archive-bytes"), filename=None)
 
         with patch(
-            "app.features.ingestion.api._validate_upload_file", return_value=None
+            "app.features.ingestion.api.archive._validate_upload_file",
+            return_value=None,
         ):
             with pytest.raises(HTTPException) as exc_info:
                 ingest_from_hpc_upload(
@@ -3586,14 +3589,15 @@ class TestIngestionApiCoverage:
 
         with (
             patch(
-                "app.features.ingestion.api._validate_upload_file", return_value=None
+                "app.features.ingestion.api.archive._validate_upload_file",
+                return_value=None,
             ),
             patch(
-                "app.features.ingestion.api._save_uploaded_file_and_hash",
+                "app.features.ingestion.api.archive._save_uploaded_file_and_hash",
                 return_value="deadbeef",
             ),
             patch(
-                "app.features.ingestion.api._run_ingest_archive",
+                "app.features.ingestion.api.archive._run_ingest_archive",
                 return_value=IngestArchiveResult(
                     executions=[],
                     created_count=0,
@@ -3602,7 +3606,7 @@ class TestIngestionApiCoverage:
                 ),
             ),
             patch(
-                "app.features.ingestion.api.process_ingestion",
+                "app.features.ingestion.api.archive.process_ingestion",
                 return_value=response,
             ),
         ):

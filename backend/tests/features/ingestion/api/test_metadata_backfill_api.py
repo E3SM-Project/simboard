@@ -3,16 +3,16 @@
 import pytest
 from fastapi import HTTPException
 
-from app.api.metadata_backfill import backfill_record, list_records
 from app.features.catalog.enums import ArtifactKind
 from app.features.catalog.models import Artifact, MetadataChange
+from app.features.ingestion.api.metadata_backfill import backfill_record, list_records
 from app.features.ingestion.metadata_backfill import (
     MetadataUpdate,
     MetadataValues,
     stored_values,
 )
 from app.features.user.models import UserRole
-from tests.features.ingestion.test_source_directory_api import _owners
+from tests.features.ingestion.api.test_source_directory_api import _owners
 
 
 def _payload(machine, case, execution, **kwargs):

@@ -142,8 +142,12 @@ class TestIngestionWithAPIToken:
 
         # Mock the necessary functions to avoid filesystem/parsing dependencies
         with (
-            patch("app.features.ingestion.api._validate_archive_path") as mock_validate,
-            patch("app.features.ingestion.api._run_ingest_archive") as mock_ingest,
+            patch(
+                "app.features.ingestion.api.archive._validate_archive_path"
+            ) as mock_validate,
+            patch(
+                "app.features.ingestion.api.archive._run_ingest_archive"
+            ) as mock_ingest,
         ):
             mock_validate.return_value = None
 
@@ -197,7 +201,9 @@ class TestIngestionWithAPIToken:
         )
         db.commit()
 
-        with patch("app.features.ingestion.api._run_ingest_archive") as mock_ingest:
+        with patch(
+            "app.features.ingestion.api.archive._run_ingest_archive"
+        ) as mock_ingest:
             mock_result = MagicMock()
             mock_result.created_count = 0
             mock_result.duplicate_count = 1
@@ -397,8 +403,12 @@ class TestIngestionWithAPIToken:
 
         # Mock the necessary functions
         with (
-            patch("app.features.ingestion.api._validate_archive_path") as mock_validate,
-            patch("app.features.ingestion.api._run_ingest_archive") as mock_ingest,
+            patch(
+                "app.features.ingestion.api.archive._validate_archive_path"
+            ) as mock_validate,
+            patch(
+                "app.features.ingestion.api.archive._run_ingest_archive"
+            ) as mock_ingest,
         ):
             mock_validate.return_value = None
 

@@ -3,9 +3,10 @@
 import pytest
 from fastapi import HTTPException
 
-from app.api.source_directories import record_source_directories
 from app.features.catalog.models import SourceDirectory
 from app.features.catalog.source_directories import select_performance_source_directory
+from app.features.ingestion.api import archive
+from app.features.ingestion.api.source_directories import record_source_directories
 from app.features.ingestion.enums import IngestionSourceType
 from app.features.ingestion.ingest import IngestArchiveResult
 from app.features.ingestion.persistence import process_ingestion
@@ -244,7 +245,6 @@ def test_ingestion_endpoints_accept_explicit_directory_payloads(
     import json
 
     from app.api.version import API_BASE
-    from app.features.ingestion import api
     from app.features.user.manager import current_active_user
     from app.main import app
 
@@ -252,7 +252,7 @@ def test_ingestion_endpoints_accept_explicit_directory_payloads(
     user.role = UserRole.SERVICE_ACCOUNT
     monkeypatch.setitem(app.dependency_overrides, current_active_user, lambda: user)
     monkeypatch.setattr(
-        api,
+        archive,
         "_run_ingest_archive",
         lambda **kwargs: IngestArchiveResult(
             executions=[],

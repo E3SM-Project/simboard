@@ -293,7 +293,7 @@ This will:
 # Run all token-related tests
 cd backend && uv run pytest tests/features/user/test_token_auth.py -v
 cd backend && uv run pytest tests/features/user/test_token_api.py -v
-cd backend && uv run pytest tests/features/ingestion/test_token_ingestion.py -v
+cd backend && uv run pytest tests/features/ingestion/api/test_token_ingestion.py -v
 ```
 
 ## Troubleshooting
