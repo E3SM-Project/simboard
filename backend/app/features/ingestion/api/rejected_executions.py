@@ -16,7 +16,7 @@ from app.features.ingestion.access import (
 )
 from app.features.ingestion.enums import ExecutionDiscoveryOutcome
 from app.features.ingestion.models import ExecutionDiscoveryResult
-from app.features.ingestion.schemas import (
+from app.features.ingestion.schemas.archive_state import (
     RejectedExecutionExample,
     RejectedExecutionGroup,
     RejectedExecutionsResponse,

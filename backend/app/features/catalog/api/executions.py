@@ -17,14 +17,14 @@ from app.features.catalog.queries import (
     get_case_by_identity,
     get_metadata_history,
 )
-from app.features.catalog.schemas import (
+from app.features.catalog.schemas.execution import (
     ExecutionCreate,
     ExecutionFilterOptionsOut,
     ExecutionOut,
     ExecutionPageOut,
     ExecutionUpdate,
-    MetadataHistoryPageOut,
 )
+from app.features.catalog.schemas.history import MetadataHistoryPageOut
 from app.features.user.manager import current_active_user
 from app.features.user.models import User
 

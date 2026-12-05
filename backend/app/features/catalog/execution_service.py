@@ -19,10 +19,7 @@ from app.features.catalog.models import (
     MetadataChange,
 )
 from app.features.catalog.queries import execution_detail_query
-from app.features.catalog.schemas import (
-    ExecutionCreate,
-    ExecutionUpdate,
-)
+from app.features.catalog.schemas.execution import ExecutionCreate, ExecutionUpdate
 from app.features.ingestion.enums import IngestionSourceType, IngestionStatus
 from app.features.ingestion.models import Ingestion
 from app.features.user.manager import can_edit_managed_content

@@ -25,7 +25,7 @@ from app.features.ingestion.job_health import (
     to_job_read,
 )
 from app.features.ingestion.models import ScheduledJob
-from app.features.ingestion.schemas import (
+from app.features.ingestion.schemas.scheduled_jobs import (
     SCHEDULED_JOB_ID_PATTERN,
     ScheduledJobHealthResponse,
     ScheduledJobRead,

@@ -15,7 +15,7 @@ from app.features.catalog.models import (
     DiagnosticProvenanceState,
     ExternalLink,
 )
-from app.features.catalog.schemas import (
+from app.features.catalog.schemas.diagnostics import (
     DiagnosticProvenanceStateOut,
     DiagnosticsLinkRequest,
     DiagnosticsScannerLinkRequest,

@@ -39,14 +39,14 @@ from app.features.catalog.queries import (
 from app.features.catalog.queries import (
     get_case as find_case,
 )
-from app.features.catalog.schemas import (
+from app.features.catalog.schemas.case import (
     CaseDetailOut,
     CaseFilterOptionsOut,
     CasePageOut,
     CaseUpdate,
     CatalogOverviewOut,
-    MetadataHistoryPageOut,
 )
+from app.features.catalog.schemas.history import MetadataHistoryPageOut
 from app.features.user.manager import can_edit_managed_content, current_active_user
 from app.features.user.models import User
 

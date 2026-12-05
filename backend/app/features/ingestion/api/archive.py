@@ -44,7 +44,7 @@ from app.features.ingestion.models import (
 )
 from app.features.ingestion.parsers.parser import ArchiveValidationError
 from app.features.ingestion.persistence import process_ingestion
-from app.features.ingestion.schemas import (
+from app.features.ingestion.schemas.archive_state import (
     ArchiveCheckpointEntry,
     ArchiveCheckpointListResponse,
     ArchiveCheckpointsRequest,
@@ -52,13 +52,15 @@ from app.features.ingestion.schemas import (
     ExecutionDiscoveryResultEntry,
     ExecutionDiscoveryResultsRequest,
     ExecutionDiscoveryResultsResponse,
+    IngestionStateCase,
+    IngestionStateResponse,
+)
+from app.features.ingestion.schemas.ingest import (
     IngestFromHpcUploadRequest,
     IngestFromPathRequest,
     IngestionResponse,
-    IngestionStateCase,
-    IngestionStateResponse,
-    SourceDirectoryObservation,
 )
+from app.features.ingestion.schemas.source_directories import SourceDirectoryObservation
 from app.features.ingestion.v3_classification import (
     CHRYSALIS_MACHINE_NAME,
     V3_CASE_NAMES,

@@ -10,7 +10,7 @@ from app.features.ingestion.api.source_directories import record_source_director
 from app.features.ingestion.enums import IngestionSourceType
 from app.features.ingestion.ingest import IngestArchiveResult
 from app.features.ingestion.persistence import process_ingestion
-from app.features.ingestion.schemas import SourceDirectoriesRequest
+from app.features.ingestion.schemas.source_directories import SourceDirectoriesRequest
 from app.features.user.models import UserRole
 from tests.features.catalog.test_models import (
     _create_case,

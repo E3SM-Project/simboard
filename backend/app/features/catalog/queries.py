@@ -17,13 +17,13 @@ from app.features.catalog.models import (
     ExternalLink,
     MetadataChange,
 )
-from app.features.catalog.schemas import (
+from app.features.catalog.schemas.common import FilterOptionOut
+from app.features.catalog.schemas.execution import (
     ExecutionFilterOptionsOut,
     ExecutionListItemOut,
     ExecutionPageOut,
-    FilterOptionOut,
-    MetadataHistoryPageOut,
 )
+from app.features.catalog.schemas.history import MetadataHistoryPageOut
 from app.features.machine.models import Machine
 from app.features.machine.utils import resolve_machine_by_name
 from app.features.user.models import User

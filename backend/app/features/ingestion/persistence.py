@@ -14,7 +14,8 @@ from app.features.catalog.builders import (
 )
 from app.features.catalog.enums import CaseSimulationType
 from app.features.catalog.models import Case, Execution
-from app.features.catalog.schemas import ExecutionCreate
+from app.features.catalog.schemas.execution import ExecutionCreate
+from app.features.ingestion.enums import IngestionStatus
 from app.features.ingestion.ingest import (
     IngestArchiveResult,
 )
@@ -22,13 +23,12 @@ from app.features.ingestion.models import (
     Ingestion,
     IngestionSourceType,
 )
-from app.features.ingestion.schemas import (
+from app.features.ingestion.schemas.ingest import (
     IngestionCreate,
     IngestionExecutionSummary,
     IngestionResponse,
-    IngestionStatus,
-    SourceDirectoryObservation,
 )
+from app.features.ingestion.schemas.source_directories import SourceDirectoryObservation
 from app.features.ingestion.source_directories import persist_observed_directories
 from app.features.user.models import User
 

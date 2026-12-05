@@ -28,10 +28,8 @@ from app.features.catalog.models import (
     ExternalLink,
     MetadataChange,
 )
-from app.features.catalog.schemas import (
-    CaseUpdate,
-    ExecutionCreate,
-)
+from app.features.catalog.schemas.case import CaseUpdate
+from app.features.catalog.schemas.execution import ExecutionCreate
 from app.features.ingestion.enums import IngestionSourceType, IngestionStatus
 from app.features.ingestion.ingest import ingest_archive
 from app.features.ingestion.models import Ingestion

@@ -25,11 +25,8 @@ from app.core.config import settings
 from app.core.database import SessionLocal
 from app.features.catalog.enums import SourceDirectoryKind
 from app.features.catalog.models import Artifact, Case, Execution, ExternalLink
-from app.features.catalog.schemas import (
-    ArtifactCreate,
-    ExecutionCreate,
-    ExternalLinkCreate,
-)
+from app.features.catalog.schemas.execution import ExecutionCreate
+from app.features.catalog.schemas.resources import ArtifactCreate, ExternalLinkCreate
 from app.features.catalog.source_directories import persist_source_directory
 from app.features.ingestion.enums import IngestionSourceType, IngestionStatus
 from app.features.ingestion.models import Ingestion

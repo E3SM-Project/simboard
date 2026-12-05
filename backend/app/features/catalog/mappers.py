@@ -10,15 +10,19 @@ from app.features.catalog.models import (
     Execution,
     ExternalLink,
 )
-from app.features.catalog.schemas import (
+from app.features.catalog.schemas.case import (
     CaseDetailOut,
-    CaseExecutionArtifactOut,
     CaseListItemOut,
     CaseSummaryOut,
-    ExecutionExternalLinkOut,
+)
+from app.features.catalog.schemas.execution import (
     ExecutionOut,
     ExecutionSummaryCapabilitiesOut,
     ExecutionSummaryOut,
+)
+from app.features.catalog.schemas.resources import (
+    CaseExecutionArtifactOut,
+    ExecutionExternalLinkOut,
 )
 from app.features.catalog.source_directories import select_performance_source_directory
 

@@ -11,7 +11,7 @@ from app.api.version import API_BASE
 from app.common.models.base import Base
 from app.features.catalog.enums import ExecutionStatus
 from app.features.catalog.models import Case, Execution
-from app.features.catalog.schemas import ExecutionCreate
+from app.features.catalog.schemas.execution import ExecutionCreate
 from app.features.ingestion.enums import IngestionSourceType, IngestionStatus
 from app.features.ingestion.models import Ingestion
 from app.features.machine.models import Machine

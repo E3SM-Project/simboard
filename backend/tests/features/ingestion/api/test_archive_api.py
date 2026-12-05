@@ -23,7 +23,7 @@ from app.api.version import API_BASE
 from app.core.config import settings
 from app.features.catalog.enums import ArtifactKind
 from app.features.catalog.models import Case, Execution
-from app.features.catalog.schemas import ExecutionCreate
+from app.features.catalog.schemas.execution import ExecutionCreate
 from app.features.ingestion.api.archive import (
     _build_hpc_upload_payload,
     _build_ingestion_state_response,
@@ -51,7 +51,7 @@ from app.features.ingestion.models import (
 from app.features.ingestion.parsers.parser import ArchiveValidationError
 from app.features.ingestion.parsers.types import ParsedExecution
 from app.features.ingestion.persistence import _resolve_ingestion_status
-from app.features.ingestion.schemas import (
+from app.features.ingestion.schemas.archive_state import (
     ArchiveCheckpointsRequest,
     ExecutionDiscoveryResultsRequest,
     IngestionStateResponse,

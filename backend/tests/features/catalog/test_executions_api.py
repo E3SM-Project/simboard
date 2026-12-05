@@ -21,10 +21,7 @@ from app.features.catalog.models import (
     ExternalLink,
     MetadataChange,
 )
-from app.features.catalog.schemas import (
-    ExecutionOut,
-    ExecutionUpdate,
-)
+from app.features.catalog.schemas.execution import ExecutionOut, ExecutionUpdate
 from app.features.ingestion.enums import IngestionSourceType, IngestionStatus
 from app.features.ingestion.models import Ingestion
 from app.features.machine.models import Machine

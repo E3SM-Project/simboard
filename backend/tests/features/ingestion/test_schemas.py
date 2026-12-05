@@ -4,15 +4,16 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.features.ingestion.enums import IngestionSourceType
-from app.features.ingestion.schemas import (
+from app.features.ingestion.enums import IngestionSourceType, IngestionStatus
+from app.features.ingestion.schemas.archive_state import (
     ArchiveCheckpointEntry,
     ArchiveCheckpointsRequest,
+)
+from app.features.ingestion.schemas.ingest import (
     IngestFromHpcUploadRequest,
     IngestFromPathRequest,
     IngestionRead,
     IngestionResponse,
-    IngestionStatus,
 )
 
 

@@ -12,7 +12,7 @@ from app.features.ingestion.access import (
     resolve_machine_ids,
     validate_report_date_range,
 )
-from app.features.ingestion.schemas import IngestionSummaryResponse
+from app.features.ingestion.schemas.summary import IngestionSummaryResponse
 from app.features.ingestion.summary import summarize_ingestions
 from app.features.user.manager import current_active_user
 from app.features.user.models import User

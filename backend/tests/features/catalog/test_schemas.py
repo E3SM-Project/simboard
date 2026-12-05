@@ -5,24 +5,23 @@ import pytest
 from pydantic import HttpUrl, ValidationError
 
 from app.common.schemas.utils import to_snake_case
-from app.features.catalog.schemas import (
-    ArtifactCreate,
-    ArtifactKind,
-    ArtifactOut,
-    CaseDetailOut,
-    CaseSummaryOut,
-    CaseUpdate,
+from app.features.catalog.enums import ArtifactKind, ExternalLinkKind
+from app.features.catalog.schemas.case import CaseDetailOut, CaseSummaryOut, CaseUpdate
+from app.features.catalog.schemas.common import (
+    _normalize_optional_label,
+    _normalize_optional_text,
+)
+from app.features.catalog.schemas.execution import (
     ExecutionCreate,
-    ExecutionExternalLinkOut,
     ExecutionOut,
     ExecutionSummaryCapabilitiesOut,
     ExecutionSummaryOut,
     ExecutionUpdate,
-    ExternalLinkKind,
 )
-from app.features.catalog.schemas.common import (
-    _normalize_optional_label,
-    _normalize_optional_text,
+from app.features.catalog.schemas.resources import (
+    ArtifactCreate,
+    ArtifactOut,
+    ExecutionExternalLinkOut,
 )
 from app.features.machine.schemas import MachineOut
 from app.features.user.schemas import UserPreview

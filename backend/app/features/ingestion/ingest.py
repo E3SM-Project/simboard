@@ -16,7 +16,8 @@ from app.common.utils import _normalize_hpc_username
 from app.core.logger import _setup_custom_logger
 from app.features.catalog.enums import ArtifactKind, CaseSimulationType, ExecutionStatus
 from app.features.catalog.models import Case, Execution
-from app.features.catalog.schemas import ArtifactCreate, ExecutionCreate
+from app.features.catalog.schemas.execution import ExecutionCreate
+from app.features.catalog.schemas.resources import ArtifactCreate
 from app.features.ingestion.parsers.parser import (
     ArchiveValidationError,
     _locate_metadata_files,

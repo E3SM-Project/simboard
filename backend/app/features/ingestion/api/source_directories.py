@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_database_session
 from app.core.database import transaction
-from app.features.ingestion.schemas import (
+from app.features.ingestion.schemas.source_directories import (
     SourceDirectoriesRequest,
     SourceDirectoriesResponse,
 )
