@@ -69,8 +69,6 @@ Environment variable keys:
 | `COOKIE_SAMESITE`            | Yes      | `lax`, `strict`, `none`                | `backend`, `migrate` |
 | `COOKIE_MAX_AGE`             | Yes      | login lifetime seconds, e.g. `604800`  | `backend`, `migrate` |
 
-Execution summary generation was removed in [#509](https://github.com/E3SM-Project/simboard/issues/509). `POST /api/v1/executions/{execution_id}/summary` now returns `404`, and execution detail responses no longer include `summaryCapabilities`. The backend ignores old `ASSISTANT_*` settings; remove them from `simboard-backend-env` in the next secret update.
-
 `simboard-db`:
 
 | Key                 | Required | Example/Allowed Value             | Used By |
