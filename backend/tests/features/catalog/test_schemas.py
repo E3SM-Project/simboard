@@ -14,7 +14,6 @@ from app.features.catalog.schemas.common import (
 from app.features.catalog.schemas.execution import (
     ExecutionCreate,
     ExecutionOut,
-    ExecutionSummaryCapabilitiesOut,
     ExecutionSummaryOut,
     ExecutionUpdate,
 )
@@ -403,10 +402,6 @@ class TestExecutionOutSchema:
                 id=uuid4(), email="updater@example.com", role="user"
             ),
             "last_updated_by": uuid4(),
-            "summary_capabilities": ExecutionSummaryCapabilitiesOut(
-                llm_available=False,
-                auto_generate_deterministic_on_load=True,
-            ),
             "machine": MachineOut(
                 id=uuid4(),
                 name="Machine A",
@@ -486,10 +481,6 @@ class TestExecutionOutSchema:
                 id=uuid4(), email="updater@example.com", role="user"
             ),
             "last_updated_by": uuid4(),
-            "summary_capabilities": ExecutionSummaryCapabilitiesOut(
-                llm_available=False,
-                auto_generate_deterministic_on_load=True,
-            ),
             "machine": MachineOut(
                 id=uuid4(),
                 name="Machine A",
@@ -557,6 +548,9 @@ class TestExecutionOutSchema:
             else:
                 assert getattr(execution_out, key) == value
 
+    def test_detail_schema_omits_summary_capabilities(self):
+        assert "summary_capabilities" not in ExecutionOut.model_fields
+
     def test_grouped_artifacts_computed_field(self):
         execution_out = ExecutionOut(  # type: ignore[call-arg]
             id=uuid4(),
@@ -581,10 +575,6 @@ class TestExecutionOutSchema:
                 id=uuid4(), email="updater@example.com", role="user"
             ),
             last_updated_by=uuid4(),
-            summary_capabilities=ExecutionSummaryCapabilitiesOut(
-                llm_available=False,
-                auto_generate_deterministic_on_load=True,
-            ),
             machine=MachineOut(
                 id=uuid4(),
                 name="Machine A",
@@ -654,10 +644,6 @@ class TestExecutionOutSchema:
                 id=uuid4(), email="updater@example.com", role="user"
             ),
             last_updated_by=uuid4(),
-            summary_capabilities=ExecutionSummaryCapabilitiesOut(
-                llm_available=False,
-                auto_generate_deterministic_on_load=True,
-            ),
             machine=MachineOut(
                 id=uuid4(),
                 name="Machine A",

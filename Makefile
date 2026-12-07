@@ -95,13 +95,6 @@ help:
 	@echo "  make docs-build                            # Build docs site locally with MkDocs"
 	@echo ""
 
-	@echo "Ollama (Local LLM):"
-	@echo "  make ollama-serve                          # Start Ollama server with OLLAMA_KEEP_ALIVE=-1"
-	@echo "  make ollama-pull-fast                      # Pull llama3.1:8b (fast dev model)"
-	@echo "  make ollama-pull-dev                       # Pull gemma4:e4b (stronger dev model)"
-	@echo "  make ollama-pull-quality                   # Pull gemma4:26b (quality model)"
-	@echo ""
-
 	@echo "Docker Compose:"
 	@echo "  make docker-build svc=<svc>                # Build Docker image(s)"
 	@echo "  make docker-rebuild svc=<svc>              # Build Docker image(s) without cache"
@@ -575,37 +568,3 @@ docker-ps:
 
 docker-config:
 	$(COMPOSE) config
-
-# ============================================================
-# OLLAMA LOCAL LLM COMMANDS
-# ============================================================
-
-.PHONY: \
-	ollama-serve \
-	ollama-pull-fast \
-	ollama-pull-dev \
-	ollama-pull-quality \
-	ollama-pull-e4b \
-	ollama-pull-26b
-
-ollama-serve:
-	@echo "Starting Ollama server with OLLAMA_KEEP_ALIVE=-1..."
-	OLLAMA_KEEP_ALIVE=-1 ollama serve
-
-ollama-pull-fast:
-	@echo "Pulling llama3.1:8b (fast dev model)..."
-	ollama pull llama3.1:8b
-
-ollama-pull-dev:
-	@echo "Pulling gemma4:e4b (stronger dev model)..."
-	ollama pull gemma4:e4b
-
-ollama-pull-quality:
-	@echo "Pulling gemma4:26b (quality model)..."
-	ollama pull gemma4:26b
-
-ollama-pull-e4b:
-	@$(MAKE) ollama-pull-dev
-
-ollama-pull-26b:
-	@$(MAKE) ollama-pull-quality

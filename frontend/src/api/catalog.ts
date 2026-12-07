@@ -8,7 +8,6 @@ import type {
   ExecutionCreate,
   ExecutionOut,
   ExecutionPageOut,
-  ExecutionSummaryResponseOut,
   ExecutionUpdate,
   MetadataHistoryPageOut,
 } from '@/types';
@@ -65,7 +64,6 @@ const toQueryParams = (params: PageParams) => {
 export const EXECUTIONS_URL = '/executions';
 export const CASES_URL = '/cases';
 export const PACE_URL = '/pace';
-const SUMMARY_REQUEST_TIMEOUT_MS = 120_000;
 
 export interface PaceResolutionOut {
   executionId: string;
@@ -109,18 +107,6 @@ export const getExecutionHistory = async (
     headers: { 'Cache-Control': 'no-cache' },
     params: toQueryParams(params),
   });
-
-  return res.data;
-};
-
-export const generateExecutionSummary = async (
-  id: string,
-): Promise<ExecutionSummaryResponseOut> => {
-  const res = await api.post<ExecutionSummaryResponseOut>(
-    `${EXECUTIONS_URL}/${id}/summary`,
-    undefined,
-    { timeout: SUMMARY_REQUEST_TIMEOUT_MS },
-  );
 
   return res.data;
 };

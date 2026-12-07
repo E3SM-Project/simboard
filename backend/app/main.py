@@ -8,9 +8,6 @@ from app.api.version import API_BASE
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logger import _setup_root_logger
-from app.features.assistant.api import (
-    execution_router as execution_assistant_router,
-)
 from app.features.catalog.api import case_router, diagnostics_router, execution_router
 from app.features.diagnostics.api import router as diagnostics_compare_router
 from app.features.ingestion.api.archive import router as ingestion_router
@@ -57,7 +54,6 @@ def create_app() -> FastAPI:
     app.include_router(execution_router, prefix=API_BASE)
     app.include_router(diagnostics_router, prefix=API_BASE)
     app.include_router(diagnostics_compare_router, prefix=API_BASE)
-    app.include_router(execution_assistant_router, prefix=API_BASE)
     app.include_router(case_router, prefix=API_BASE)
     app.include_router(machine_router, prefix=API_BASE)
     app.include_router(site_router, prefix=API_BASE)
