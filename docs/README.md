@@ -1,10 +1,16 @@
 # SimBoard Docs
 
-Use this directory as the documentation router by audience.
+SimBoard is a catalog of E3SM simulation metadata. Use it to find cases and
+executions, compare their metadata, and inspect provenance, artifacts, and links.
+SimBoard catalogs these records rather than serving raw model output.
 
 ## For Users
 
-- Publish diagnostics links: [user/diagnostics.md](user/diagnostics.md)
+- [User Guide: find and compare executions](user/index.md)
+- [Compare diagnostic plots](user/compare-diagnostics.md)
+- [Check ingestion coverage](user/ingestion-coverage.md)
+- [Upload a performance archive](user/manual-upload.md)
+- [Publish zppy diagnostics links](user/diagnostics.md)
 
 ## For Contributors
 

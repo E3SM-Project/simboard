@@ -1,5 +1,5 @@
 site_name: SimBoard Docs
-site_description: Developer, architecture, CI/CD, and operations documentation for SimBoard.
+site_description: User, developer, architecture, and operations documentation for SimBoard.
 site_url: https://simboard.readthedocs.io/
 repo_url: https://github.com/E3SM-Project/simboard
 repo_name: E3SM-Project/simboard
@@ -17,9 +17,10 @@ nav:
   - Home: README.md
   - User Guide:
       - Overview: user/index.md
-      - Publish Diagnostics Links: user/diagnostics.md
       - Compare Diagnostics: user/compare-diagnostics.md
       - Ingestion Coverage: user/ingestion-coverage.md
+      - Upload a Performance Archive: user/manual-upload.md
+      - Publish Diagnostics Links: user/diagnostics.md
   - Developer:
       - Developer Guide: developer/index.md
       - Backend Guide: backend/README.md
@@ -30,8 +31,8 @@ nav:
       - Diagnostics Linkage: architecture/diagnostics-linkage.md
       - Diagnostics Comparison: architecture/diagnostics-comparison.md
   - Operations:
-      - CI/CD: cicd/README.md
       - Operations Overview: operations/index.md
+      - CI/CD: cicd/README.md
       - Deployment and Release: operations/deployment-and-release.md
       - NERSC Spin Ingestion Operations Runbook: operations/nersc-spin-runbook.md
       - Set Up Ingestion Operations: operations/setup-ingestion-operations.md
