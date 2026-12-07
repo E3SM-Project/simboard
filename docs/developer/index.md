@@ -129,12 +129,6 @@ make backend-create-admin
 
 For token-based ingestion and service-account details, see [HPC API Token Authentication](../operations/hpc-api-token-authentication.md).
 
-### Assistant LLM Setup
-
-SimBoard can generate LLM-backed summaries on the execution details page. If LLM support is disabled or misconfigured, the backend falls back to the deterministic metadata summary.
-
-See [Assistant LLM Setup](assistant-llm-setup.md) for Ollama and LivAI configuration, model choices, token-budget guidance, and fallback troubleshooting.
-
 ## Daily Development Workflow
 
 Common tasks beyond the initial setup:

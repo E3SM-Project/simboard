@@ -69,18 +69,7 @@ Environment variable keys:
 | `COOKIE_SAMESITE`            | Yes      | `lax`, `strict`, `none`                | `backend`, `migrate` |
 | `COOKIE_MAX_AGE`             | Yes      | login lifetime seconds, e.g. `604800`  | `backend`, `migrate` |
 
-Optional assistant summary keys for `simboard-backend-env` when enabling AI summaries:
-
-| Key                             | Required        | Example/Allowed Value     | Used By              |
-| ------------------------------- | --------------- | ------------------------- | -------------------- |
-| `ASSISTANT_LLM_ENABLED`         | No              | `true` or `false`         | `backend`, `migrate` |
-| `ASSISTANT_LLM_PROVIDER`        | No              | `ollama`                  | `backend`, `migrate` |
-| `ASSISTANT_OLLAMA_BASE_URL`     | If using Ollama | `http://localhost:11434`  | `backend`, `migrate` |
-| `ASSISTANT_OLLAMA_MODEL`        | If using Ollama | `gemma4:26b`              | `backend`, `migrate` |
-| `ASSISTANT_OLLAMA_API_KEY`      | No              | proxy auth token or blank | `backend`, `migrate` |
-| `ASSISTANT_LLM_TIMEOUT_SECONDS` | No              | `30`                      | `backend`, `migrate` |
-| `ASSISTANT_LLM_TEMPERATURE`     | No              | `0.2`                     | `backend`, `migrate` |
-| `ASSISTANT_LLM_MAX_TOKENS`      | No              | `2048`                    | `backend`, `migrate` |
+Execution summary generation was removed in [#509](https://github.com/E3SM-Project/simboard/issues/509). `POST /api/v1/executions/{execution_id}/summary` now returns `404`, and execution detail responses no longer include `summaryCapabilities`. The backend ignores old `ASSISTANT_*` settings; remove them from `simboard-backend-env` in the next secret update.
 
 `simboard-db`:
 
