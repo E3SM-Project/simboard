@@ -1,4 +1,3 @@
-from app.features.assistant.orchestrator import is_summary_llm_available
 from app.features.catalog.case_summary import summarize_case_executions
 from app.features.catalog.enums import (
     ArtifactKind,
@@ -17,7 +16,6 @@ from app.features.catalog.schemas.case import (
 )
 from app.features.catalog.schemas.execution import (
     ExecutionOut,
-    ExecutionSummaryCapabilitiesOut,
     ExecutionSummaryOut,
 )
 from app.features.catalog.schemas.resources import (
@@ -194,7 +192,6 @@ def _external_link_to_out(link: ExternalLink) -> dict:
 def execution_to_out(execution: Execution) -> ExecutionOut:
     """Convert an Execution ORM instance to the canonical response schema."""
     case = execution.case
-    llm_available = is_summary_llm_available()
     merged_links = merge_execution_and_case_links(execution.links, case.links)
     serialized_links = [
         ExecutionExternalLinkOut.model_validate(
@@ -226,10 +223,6 @@ def execution_to_out(execution: Execution) -> ExecutionOut:
             ),
             "performance_source_directory": select_performance_source_directory(
                 execution.source_directories
-            ),
-            "summary_capabilities": ExecutionSummaryCapabilitiesOut(
-                llm_available=llm_available,
-                auto_generate_deterministic_on_load=not llm_available,
             ),
         },
         from_attributes=True,

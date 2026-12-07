@@ -376,25 +376,6 @@ class ExecutionSummaryOut(CamelOutBaseModel):
     ]
 
 
-class ExecutionSummaryCapabilitiesOut(CamelOutBaseModel):
-    """Summary-generation capabilities available for this deployment."""
-
-    llm_available: Annotated[
-        bool,
-        Field(
-            ...,
-            description="Whether this deployment can generate LLM-backed summaries.",
-        ),
-    ]
-    auto_generate_deterministic_on_load: Annotated[
-        bool,
-        Field(
-            ...,
-            description="Whether deterministic summaries should auto-load on page open.",
-        ),
-    ]
-
-
 class ExecutionListItemOut(CamelOutBaseModel):
     """Scalar-only execution row for paginated catalog views."""
 
@@ -669,14 +650,6 @@ class ExecutionOut(CamelOutBaseModel):
         Field(
             default_factory=dict,
             description="Optional extra metadata in flexible dictionary/JSON format",
-        ),
-    ]
-    summary_capabilities: Annotated[
-        ExecutionSummaryCapabilitiesOut,
-        Field(
-            description=(
-                "Deployment-level summary generation capabilities available to the UI."
-            )
         ),
     ]
 

@@ -8,7 +8,6 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.version import API_BASE
-from app.core.config import settings
 from app.features.catalog.api.executions import update_execution
 from app.features.catalog.enums import (
     ExecutionStatus,
@@ -136,15 +135,17 @@ def test_openapi_exposes_only_canonical_execution_contract(client) -> None:
         "ExecutionOut",
         "ExecutionPageOut",
         "ExecutionStatus",
-        "ExecutionSummaryCapabilitiesOut",
         "ExecutionSummaryOut",
-        "ExecutionSummaryResponse",
         "ExecutionUpdate",
     }
 
     assert expected_components <= components.keys()
     assert f"{API_BASE}/executions" in schema["paths"]
     assert f"{API_BASE}/executions/{{execution_id}}" in schema["paths"]
+    assert f"{API_BASE}/executions/{{execution_id}}/summary" not in schema["paths"]
+    assert "ExecutionSummaryCapabilitiesOut" not in components
+    assert "ExecutionSummaryResponse" not in components
+    assert "summaryCapabilities" not in components["ExecutionOut"]["properties"]
     assert f"{API_BASE}/simulations" not in schema["paths"]
     assert f"{API_BASE}/simulations/{{sim_id}}" not in schema["paths"]
     assert {
@@ -196,6 +197,13 @@ def test_removed_simulation_routes_return_not_found(
     response = client.request(method, path, json={})
 
     assert response.status_code == 404
+
+
+def test_removed_execution_summary_route_returns_not_found(client) -> None:
+    response = client.post(f"{API_BASE}/executions/{uuid4()}/summary")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Not Found"}
 
 
 class TestCreateExecution:
@@ -686,9 +694,8 @@ class TestListExecutions:
         ]
 
     def test_endpoint_returns_executions_with_data(
-        self, client, db: Session, normal_user_sync, admin_user_sync, monkeypatch
+        self, client, db: Session, normal_user_sync, admin_user_sync
     ):
-        monkeypatch.setattr(settings, "assistant_llm_enabled", False)
         machine = db.query(Machine).first()
         assert machine is not None, "No machine found in the database"
 
@@ -744,55 +751,6 @@ class TestListExecutions:
             "summaryCapabilities",
         ):
             assert heavy_field not in data[0]
-
-    def test_endpoint_reports_deterministic_only_capabilities_when_llm_misconfigured(
-        self, client, db: Session, normal_user_sync, admin_user_sync, monkeypatch
-    ):
-        monkeypatch.setattr(settings, "assistant_llm_enabled", True)
-        monkeypatch.setattr(settings, "assistant_llm_provider", "ollama")
-        monkeypatch.setattr(settings, "assistant_ollama_model", None)
-        monkeypatch.setattr(
-            settings, "assistant_ollama_base_url", "http://localhost:11434"
-        )
-        machine = db.query(Machine).first()
-        assert machine is not None, "No machine found in the database"
-
-        case = _create_case(db, "test_case_list_misconfigured")
-
-        ingestion = Ingestion(
-            source_type=IngestionSourceType.BROWSER_UPLOAD,
-            source_reference="test_execution_list_misconfigured",
-            machine_id=machine.id,
-            triggered_by=normal_user_sync["id"],
-            status=IngestionStatus.SUCCESS,
-            created_count=1,
-            duplicate_count=0,
-            error_count=0,
-        )
-        db.add(ingestion)
-        db.flush()
-
-        execution = Execution(
-            case_id=case.id,
-            execution_id="list-test-exec-misconfigured",
-            compset_long_name="AQUAPLANET",
-            compset_alias="QPC4",
-            grid_alias="f19_f19",
-            grid_long_name="1.9x2.5",
-            initialization_type="startup",
-            status="created",
-            simulation_start_date="2023-01-01T00:00:00Z",
-            created_by=normal_user_sync["id"],
-            last_updated_by=admin_user_sync["id"],
-            ingestion_id=ingestion.id,
-        )
-        db.add(execution)
-        db.commit()
-
-        res = client.get(f"{API_BASE}/executions")
-        assert res.status_code == 200
-        data = res.json()["items"]
-        assert "summaryCapabilities" not in data[0]
 
     def test_filter_by_case_name(
         self, client, db: Session, normal_user_sync, admin_user_sync
@@ -1039,9 +997,8 @@ class TestListExecutions:
         assert data[0]["caseGroup"] == "combo_group"
 
     def test_list_merges_case_owned_diagnostic_links_without_duplicates(
-        self, client, db: Session, normal_user_sync, admin_user_sync, monkeypatch
+        self, client, db: Session, normal_user_sync, admin_user_sync
     ):
-        monkeypatch.setattr(settings, "assistant_llm_enabled", False)
         machine = db.query(Machine).first()
         assert machine is not None
 
@@ -1170,14 +1127,8 @@ class TestGetExecution:
         assert response.json() == {"detail": "Execution not found"}
 
     def test_endpoint_succeeds_with_valid_id(
-        self, client, db: Session, normal_user_sync, admin_user_sync, monkeypatch
+        self, client, db: Session, normal_user_sync, admin_user_sync
     ):
-        monkeypatch.setattr(settings, "assistant_llm_enabled", True)
-        monkeypatch.setattr(settings, "assistant_llm_provider", "ollama")
-        monkeypatch.setattr(settings, "assistant_ollama_model", "gemma4:26b")
-        monkeypatch.setattr(
-            settings, "assistant_ollama_base_url", "http://localhost:11434"
-        )
         machine = db.query(Machine).first()
         assert machine is not None, "No machine found in the database"
 
@@ -1224,10 +1175,7 @@ class TestGetExecution:
         data = res.json()
         assert data["caseName"] == "test_case_get"
         assert data["executionId"] == "get-test-exec-1"
-        assert data["summaryCapabilities"] == {
-            "llmAvailable": True,
-            "autoGenerateDeterministicOnLoad": False,
-        }
+        assert "summaryCapabilities" not in data
         assert data["caseHash"] == "abc123casehash"
         assert data["computeType"] == "cpu"
         assert data["gitCommitHash"] == "abc123"
@@ -1238,68 +1186,14 @@ class TestGetExecution:
         ).json()["items"]
         assert items[0]["sourceCodePath"] == "/model/source"
 
-    def test_endpoint_reports_deterministic_only_capabilities_when_llm_misconfigured(
-        self, client, db: Session, normal_user_sync, admin_user_sync, monkeypatch
-    ):
-        monkeypatch.setattr(settings, "assistant_llm_enabled", True)
-        monkeypatch.setattr(settings, "assistant_llm_provider", "ollama")
-        monkeypatch.setattr(settings, "assistant_ollama_model", None)
-        monkeypatch.setattr(
-            settings, "assistant_ollama_base_url", "http://localhost:11434"
-        )
-        machine = db.query(Machine).first()
-        assert machine is not None, "No machine found in the database"
-
-        case = _create_case(db, "test_case_get_misconfigured")
-
-        ingestion = Ingestion(
-            source_type=IngestionSourceType.BROWSER_UPLOAD,
-            source_reference="test_execution_get_misconfigured",
-            machine_id=machine.id,
-            triggered_by=normal_user_sync["id"],
-            status=IngestionStatus.SUCCESS,
-            created_count=1,
-            duplicate_count=0,
-            error_count=0,
-        )
-        db.add(ingestion)
-        db.flush()
-
-        execution = Execution(
-            case_id=case.id,
-            execution_id="get-test-exec-misconfigured",
-            compset_long_name="AQUAPLANET",
-            compset_alias="QPC4",
-            grid_alias="f19_f19",
-            grid_long_name="1.9x2.5",
-            initialization_type="startup",
-            status="created",
-            simulation_start_date="2023-01-01T00:00:00Z",
-            created_by=normal_user_sync["id"],
-            last_updated_by=admin_user_sync["id"],
-            ingestion_id=ingestion.id,
-        )
-        db.add(execution)
-        db.commit()
-        db.refresh(execution)
-
-        res = client.get(f"{API_BASE}/executions/{execution.id}")
-        assert res.status_code == 200
-        data = res.json()
-        assert data["summaryCapabilities"] == {
-            "llmAvailable": False,
-            "autoGenerateDeterministicOnLoad": True,
-        }
-
     def test_endpoint_raises_404_if_execution_not_found(self, client):
         res = client.get(f"{API_BASE}/executions/{uuid4()}")
         assert res.status_code == 404
         assert res.json() == {"detail": "Execution not found"}
 
     def test_endpoint_merges_case_owned_diagnostic_links_with_execution_precedence(
-        self, client, db: Session, normal_user_sync, admin_user_sync, monkeypatch
+        self, client, db: Session, normal_user_sync, admin_user_sync
     ):
-        monkeypatch.setattr(settings, "assistant_llm_enabled", False)
         machine = db.query(Machine).first()
         assert machine is not None
 
