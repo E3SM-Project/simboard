@@ -32,6 +32,35 @@ after(async () => {
   if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
 });
 
+test('execution details show metadata and outputs navigation without generated summary controls', async () => {
+  const { ExecutionDetailsView } = await server.ssrLoadModule(
+    '/src/features/catalog/components/ExecutionDetailsView.tsx',
+  );
+  const { MemoryRouter } = await server.ssrLoadModule('react-router-dom');
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(ExecutionDetailsView, {
+        execution: {
+          executionId: 'test-run',
+          caseName: 'test-case',
+          hpcUsername: 'test-user',
+          machine: { name: 'test-machine' },
+          status: 'completed',
+          artifacts: [],
+          groupedArtifacts: {},
+          links: [],
+        },
+      }),
+    ),
+  );
+
+  assert.match(html, /Configuration/);
+  assert.match(html, /Outputs &amp; Logs/);
+  assert.doesNotMatch(html, /Open (?:AI )?Summary|Generate (?:AI )?Summary/);
+});
+
 test('execution discovery distinguishes known metadata without inferring changes from hashes', async () => {
   const {
     getExecutionDiscoveryContext,
