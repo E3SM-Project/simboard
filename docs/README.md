@@ -1,8 +1,11 @@
 # SimBoard Docs
 
-SimBoard is a catalog of E3SM simulation metadata. Use it to find cases and
-executions, compare their metadata, and inspect provenance, artifacts, and links.
-SimBoard catalogs these records rather than serving raw model output.
+SimBoard is an E3SM web platform for finding, understanding, and comparing
+model simulations. Browse cases and individual runs (called *executions*),
+compare their metadata side by side, and inspect their configurations,
+provenance, and artifacts. You can also compare supported published diagnostics
+and find associated performance results in PACE. SimBoard links to published
+results rather than serving raw model output.
 
 ## For Users
 
