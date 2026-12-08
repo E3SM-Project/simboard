@@ -1,0 +1,72 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  annotations:
+  creationTimestamp: '2026-07-09T21:42:16Z'
+  generation: 12
+  name: nersc-staging-ingestor
+  namespace: simboard
+  resourceVersion: '1324733558'
+  uid: 812f7089-1c70-4675-aef3-e922e7cbfcf4
+spec:
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      annotations:
+      creationTimestamp: null
+      namespace: simboard
+    spec:
+      template:
+        metadata:
+          annotations:
+          creationTimestamp: null
+        spec:
+          affinity: {}
+          containers:
+            - args:
+                - '-m'
+                - app.scripts.ingestion.job_health
+                - run
+                - app.scripts.ingestion.nersc_archive_ingestor
+              command:
+                - python
+              envFrom:
+                - secretRef:
+                    name: nersc-staging-ingestor-env
+                    optional: false
+              image: registry.nersc.gov/e3sm/simboard/backend:dev
+              imagePullPolicy: Always
+              name: nersc-staging-ingestor
+              resources: {}
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                privileged: false
+                readOnlyRootFilesystem: false
+                runAsNonRoot: false
+              terminationMessagePath: /dev/termination-log
+              terminationMessagePolicy: File
+              volumeMounts:
+                - mountPath: /performance_archive
+                  name: staging
+                  readOnly: true
+          dnsPolicy: ClusterFirst
+          imagePullSecrets:
+            - name: registry-nersc
+          restartPolicy: Never
+          schedulerName: default-scheduler
+          securityContext:
+            fsGroup: 62756
+            runAsGroup: 62756
+          terminationGracePeriodSeconds: 30
+          volumes:
+            - hostPath:
+                path: /global/cfs/cdirs/e3sm/performance_archive
+                type: Directory
+              name: staging
+  schedule: '*/15 * * * *'
+  successfulJobsHistoryLimit: 3
+  suspend: false

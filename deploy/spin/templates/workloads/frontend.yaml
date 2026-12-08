@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: '98'
+  creationTimestamp: '2025-12-18T23:21:57Z'
+  generation: 225
+  labels:
+    workload.user.cattle.io/workloadselector: apps.deployment-simboard-frontend
+  name: frontend
+  namespace: simboard
+  resourceVersion: '1314626271'
+  uid: 5f7d08d6-39d4-4156-872e-9d359f531f64
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      workload.user.cattle.io/workloadselector: apps.deployment-simboard-frontend
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        cattle.io/timestamp: '2026-11-18T19:45:43Z'
+      creationTimestamp: null
+      labels:
+        workload.user.cattle.io/workloadselector: apps.deployment-simboard-frontend
+      namespace: simboard
+    spec:
+      containers:
+        - image: registry.nersc.gov/e3sm/simboard/frontend:dev
+          imagePullPolicy: Always
+          name: frontend
+          ports:
+            - containerPort: 80
+              name: vite
+              protocol: TCP
+          resources: {}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - CHOWN
+                - SETGID
+                - SETUID
+                - NET_BIND_SERVICE
+              drop:
+                - ALL
+            privileged: false
+            readOnlyRootFilesystem: false
+            runAsNonRoot: false
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+      dnsPolicy: ClusterFirst
+      imagePullSecrets:
+        - name: registry-nersc
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30

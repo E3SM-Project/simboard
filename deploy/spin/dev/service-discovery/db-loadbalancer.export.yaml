@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Service
+metadata:
+  annotations:
+    cloudprovider.harvesterhci.io/ipam: dhcp
+    external-dns.alpha.kubernetes.io/hostname: db-loadbalancer.simboard.development.svc.spin.nersc.org
+    field.cattle.io/targetWorkloadIds: '["simboard/db"]'
+    management.cattle.io/ui-managed: 'true'
+    nersc.gov/clustername: development
+    nersc.gov/serveralias: svc
+  creationTimestamp: '2026-04-01T17:44:35Z'
+  name: db-loadbalancer
+  namespace: simboard
+  ownerReferences:
+    - apiVersion: apps/v1
+      controller: true
+      kind: Deployment
+      name: db
+      uid: 1a4cbc0f-d003-489a-86e1-29891f9e2713
+  resourceVersion: '1165130192'
+  uid: c3a59150-5ea4-444a-8b13-6b075f74672c
+spec:
+  allocateLoadBalancerNodePorts: true
+  externalTrafficPolicy: Cluster
+  internalTrafficPolicy: Cluster
+  ipFamilies:
+    - IPv4
+  ipFamilyPolicy: SingleStack
+  ports:
+    - name: postgres-lb
+      port: 5432
+      protocol: TCP
+      targetPort: 5432
+  selector:
+    workload.user.cattle.io/workloadselector: apps.deployment-simboard-db
+  sessionAffinity: None
+  type: LoadBalancer

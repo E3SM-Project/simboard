@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: '200'
+  creationTimestamp: '2025-12-18T21:54:11Z'
+  generation: 331
+  labels:
+    workload.user.cattle.io/workloadselector: apps.deployment-simboard-backend
+  name: backend
+  namespace: simboard
+  resourceVersion: '1314201717'
+  uid: 7a1ba978-17a7-4e04-97ec-2caa57a9dc46
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      workload.user.cattle.io/workloadselector: apps.deployment-simboard-backend
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        cattle.io/timestamp: '2026-11-17T23:41:00Z'
+      creationTimestamp: null
+      labels:
+        workload.user.cattle.io/workloadselector: apps.deployment-simboard-backend
+      namespace: simboard
+    spec:
+      containers:
+        - envFrom:
+            - secretRef:
+                name: simboard-backend-env
+                optional: false
+          image: registry.nersc.gov/e3sm/simboard/backend:dev
+          imagePullPolicy: Always
+          name: backend
+          ports:
+            - containerPort: 8000
+              name: fastapi
+              protocol: TCP
+          resources: {}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - NET_BIND_SERVICE
+              drop:
+                - ALL
+            privileged: false
+            readOnlyRootFilesystem: false
+            runAsNonRoot: false
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+            - mountPath: /performance_archive
+              name: performance-archive
+              readOnly: true
+            - mountPath: /OLD_PERF
+              name: archive
+              readOnly: true
+      dnsPolicy: ClusterFirst
+      imagePullSecrets:
+        - name: registry-nersc
+      initContainers:
+        - command:
+            - /app/migrate.sh
+          envFrom:
+            - secretRef:
+                name: simboard-backend-env
+                optional: false
+          image: registry.nersc.gov/e3sm/simboard/backend:dev
+          imagePullPolicy: Always
+          name: migrate
+          resources: {}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - DAC_OVERRIDE
+              drop:
+                - ALL
+            privileged: false
+            readOnlyRootFilesystem: false
+            runAsNonRoot: false
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          workingDir: /app
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        fsGroup: 62756
+        runAsGroup: 62756
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - hostPath:
+            path: /global/cfs/cdirs/e3sm/performance_archive
+            type: Directory
+          name: performance-archive
+        - hostPath:
+            path: /global/cfs/cdirs/e3sm/OLD_PERF
+            type: Directory
+          name: archive

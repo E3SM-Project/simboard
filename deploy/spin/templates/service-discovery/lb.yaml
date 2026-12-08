@@ -1,0 +1,44 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    field.cattle.io/description: Ingress for SimBoard
+    nersc.gov/clustername: development
+    nersc.gov/serveralias: svc
+    nginx.ingress.kubernetes.io/proxy-body-size: 325m
+  creationTimestamp: '2026-01-27T23:00:45Z'
+  generation: 23
+  name: lb
+  namespace: simboard
+  resourceVersion: '1315265783'
+  uid: 096162d6-6b68-4f08-8754-90a58b8f8dcb
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: lb.simboard.development.svc.spin.nersc.org
+    - host: simboard-dev.e3sm.org
+      http:
+        paths:
+          - backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+            path: /
+            pathType: Prefix
+    - host: simboard-dev-api.e3sm.org
+      http:
+        paths:
+          - backend:
+              service:
+                name: backend
+                port:
+                  number: 8000
+            path: /
+            pathType: Prefix
+  tls:
+    - hosts:
+        - simboard-dev-api.e3sm.org
+        - simboard-dev.e3sm.org
+        - lb.simboard.development.svc.spin.nersc.org
+      secretName: simboard-tls-cert

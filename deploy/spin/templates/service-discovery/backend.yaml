@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Service
+metadata:
+  annotations:
+    field.cattle.io/targetWorkloadIds: '["simboard/backend"]'
+    management.cattle.io/ui-managed: 'true'
+    nersc.gov/clustername: development
+    nersc.gov/serveralias: svc
+  creationTimestamp: '2026-01-08T01:10:58Z'
+  name: backend
+  namespace: simboard
+  ownerReferences:
+    - apiVersion: apps/v1
+      controller: true
+      kind: Deployment
+      name: backend
+      uid: 7a1ba978-17a7-4e04-97ec-2caa57a9dc46
+  resourceVersion: '1135379213'
+  uid: 2723ae94-819f-4cb4-ba99-41ca1d515e5e
+spec:
+  internalTrafficPolicy: Cluster
+  ipFamilies:
+    - IPv4
+  ipFamilyPolicy: SingleStack
+  ports:
+    - name: fastapi
+      port: 8000
+      protocol: TCP
+      targetPort: 8000
+  selector:
+    workload.user.cattle.io/workloadselector: apps.deployment-simboard-backend
+  sessionAffinity: None
+  type: ClusterIP

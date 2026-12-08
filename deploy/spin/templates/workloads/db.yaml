@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: '26'
+  creationTimestamp: '2025-12-18T21:44:44Z'
+  generation: 34
+  labels:
+    workload.user.cattle.io/workloadselector: apps.deployment-simboard-db
+  name: db
+  namespace: simboard
+  resourceVersion: '1312177547'
+  uid: 1a4cbc0f-d003-489a-86e1-29891f9e2713
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      workload.user.cattle.io/workloadselector: apps.deployment-simboard-db
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        cattle.io/timestamp: '2026-04-01T20:38:10Z'
+      creationTimestamp: null
+      labels:
+        workload.user.cattle.io/workloadselector: apps.deployment-simboard-db
+      namespace: simboard
+    spec:
+      containers:
+        - envFrom:
+            - secretRef:
+                name: simboard-db
+                optional: false
+          image: postgres:17
+          imagePullPolicy: Always
+          name: db
+          ports:
+            - containerPort: 5432
+              name: postgres
+              protocol: TCP
+            - containerPort: 5432
+              name: postgres-lb
+              protocol: TCP
+          resources: {}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - CHOWN
+                - DAC_OVERRIDE
+                - FOWNER
+                - SETGID
+                - SETUID
+              drop:
+                - ALL
+            privileged: false
+            readOnlyRootFilesystem: false
+            runAsNonRoot: false
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+            - mountPath: /var/lib/postgresql/data
+              name: vol-nm3rx
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: vol-nm3rx
+          persistentVolumeClaim:
+            claimName: db-simboard-pvc
