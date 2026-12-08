@@ -6,6 +6,7 @@ Follow the section that matches the work you are doing.
 
 1. [Deployment and Release Guide](deployment-and-release.md) — build, release, migrate, and roll back.
 2. [NERSC Spin Ingestion Operations Runbook](nersc-spin-runbook.md) — configure the NERSC Spin service, secrets, mounts, and NERSC ingestion CronJobs.
+3. [Spin Helm rehearsal](spin-helm-rehearsal.md) — test a fresh Helm install and upgrade without changing the running dev deployment.
 
 ## Add or operate an HPC site job
 

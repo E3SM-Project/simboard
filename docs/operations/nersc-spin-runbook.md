@@ -10,44 +10,9 @@ This runbook uses the Rancher UI as the primary deployment workflow.
 This document is the source of truth for Spin workload settings managed in Rancher UI.
 If a setting is not listed, leave it at Rancher defaults unless it affects
 security context, networking, storage, secrets, or image pull behavior.
-`deploy/spin/` contains the Helm chart under validation for #412. Rancher remains the deployment workflow for the existing dev instance until cutover; do not apply the reference exports in `deploy/spin/dev/`.
+`deploy/spin/` contains the Helm chart under validation for #412. Rancher remains the deployment workflow for the existing dev instance until cutover. Do not apply the `*.export.yaml` reference files in `deploy/spin/dev/`.
 
-## Helm rehearsal in `simboard-test`
-
-Rehearse the fresh production install (#304) in a separate `simboard-test` namespace in the **E3SM Spin development project**. Leave the existing `simboard` namespace alone; release names do not prevent collisions there.
-
-1. **Set up test resources.** Provision a separate PVC, test DNS/TLS, and registry access. [Create the backend and database Secrets together](#secret-templates), then fill them in Rancher. Skip ingestion Secrets while the jobs are suspended. Before installing, verify both database URLs point to the namespace-local `db` Service and test databases; migrations run on startup.
-2. **Set test values.** In a private override file, set `existingDbClaim` to the test PVC, both Ingress hosts to the test hosts, `ingress.aliasHost: ""`, and `cronJobs.suspend: true`. Set `images.frontend.tag` to a unique test build made with `VITE_API_BASE_URL` pointing to the test API. Do not overwrite shared image tags.
-3. **Preview from the repo root.** Set `TEST_VALUES`, `SPIN_DEV_CONTEXT`, `NERSC_UID`, and `RANCHER_USERID`. Confirm the Rancher CLI targets the same development cluster as Helm. In Bash:
-
-   ```bash
-   chart=deploy/spin
-   args=(--kube-context "${SPIN_DEV_CONTEXT:?}" -n simboard-test
-     -f "$chart/dev/values.yaml" -f "${TEST_VALUES:?}"
-     --set "spin.runAsUser=${NERSC_UID:?}" --set-string "rancherUserId=${RANCHER_USERID:?}")
-   rendered=$(mktemp)
-   helm lint "$chart" "${args[@]}"
-   helm template simboard-test "$chart" "${args[@]}" > "$rendered"
-   ```
-
-   Check for the test namespace and hosts, suspended CronJobs, and no Secret, PVC, or LoadBalancer. Run `rancher kubectl -n simboard-test apply --dry-run=server -f "$rendered"`. Stop if any check fails.
-4. **Install and verify.** Run `helm install simboard-test "$chart" "${args[@]}" --wait`. Check the `migrate` logs and confirm the test frontend uses the test API over HTTPS. Write a test DB record, change a test image tag, and run `helm upgrade simboard-test "$chart" "${args[@]}" --wait`. Confirm the new image, the same PVC and record, and no ingestion Jobs.
-5. **Clean up.** Run `helm uninstall simboard-test -n simboard-test --kube-context "${SPIN_DEV_CONTEXT:?}"`. Remove the temporary render and, once the test data is disposable, the test PVC, Secrets, and DNS records separately.
-
-## Secret templates
-
-For a **new namespace**, create only the Secrets you need in one command. For `simboard-test`:
-
-```bash
-secrets=deploy/spin/dev/storage/secrets
-rancher kubectl -n simboard-test create \
-  -f "$secrets/simboard-backend-env.template.yaml" \
-  -f "$secrets/simboard-db.template.yaml"
-```
-
-In Rancher, filter to `simboard-test` and open **Storage → Secrets**. Fill the credentials, replace the dev origins and OAuth URLs with test settings, and create the TLS and registry Secrets separately. **Do not install Helm until the required values are populated.** For existing namespaces, reuse the existing Secrets.
-
-Pre-commit and CI guard the tracked templates. If you fill a file locally instead, keep it outside the Git checkout.
+To test Helm without changing the running dev deployment, follow the [Spin Helm rehearsal](spin-helm-rehearsal.md).
 
 ## Prerequisites (Create First)
 

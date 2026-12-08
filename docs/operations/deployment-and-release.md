@@ -171,7 +171,7 @@ docker login registry.nersc.gov
 
 ## Development Deployment
 
-Use the [Helm rehearsal in `simboard-test`](nersc-spin-runbook.md#helm-rehearsal-in-simboard-test) to validate a fresh install before #304 without changing the existing Rancher dev deployment.
+Use the [Spin Helm rehearsal](spin-helm-rehearsal.md) to validate a fresh install for #304 without changing the existing Rancher dev deployment.
 
 ### Update Dev Environment
 

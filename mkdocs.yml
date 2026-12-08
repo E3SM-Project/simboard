@@ -35,6 +35,7 @@ nav:
       - CI/CD: cicd/README.md
       - Deployment and Release: operations/deployment-and-release.md
       - NERSC Spin Ingestion Operations Runbook: operations/nersc-spin-runbook.md
+      - Spin Helm Rehearsal: operations/spin-helm-rehearsal.md
       - Set Up Ingestion Operations: operations/setup-ingestion-operations.md
       - Test Ingestion Operations: operations/test-ingestion-operations.md
       - Metadata Backfill: operations/metadata-backfill.md
