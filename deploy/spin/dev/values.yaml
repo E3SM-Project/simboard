@@ -9,7 +9,12 @@ images:
 ingress:
   frontendHost: simboard-dev.e3sm.org
   backendHost: simboard-dev-api.e3sm.org
-  tlsExtraHosts:
-    - lb.simboard.development.svc.spin.nersc.org
+  # This alias is specific to the existing development namespace.
+  aliasHost: lb.simboard.development.svc.spin.nersc.org
+
+cronJobs:
+  archiveIngestor:
+    # Preserve the live dev policy during cutover; confirm before changing it.
+    concurrencyPolicy: Allow
 
 existingDbClaim: db-simboard-pvc

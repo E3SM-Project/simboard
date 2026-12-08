@@ -1,44 +1,43 @@
+{{- $frontendHost := required "set ingress.frontendHost" .Values.ingress.frontendHost -}}
+{{- $backendHost := required "set ingress.backendHost" .Values.ingress.backendHost -}}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  annotations:
-    field.cattle.io/description: Ingress for SimBoard
-    nersc.gov/clustername: development
-    nersc.gov/serveralias: svc
-    nginx.ingress.kubernetes.io/proxy-body-size: 325m
-  creationTimestamp: '2026-01-27T23:00:45Z'
-  generation: 23
   name: lb
-  namespace: simboard
-  resourceVersion: '1315265783'
-  uid: 096162d6-6b68-4f08-8754-90a58b8f8dcb
+  namespace: {{ .Release.Namespace | quote }}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: {{ .Values.ingress.proxyBodySize | quote }}
 spec:
-  ingressClassName: nginx
+  ingressClassName: {{ .Values.ingress.className | quote }}
   rules:
-    - host: lb.simboard.development.svc.spin.nersc.org
-    - host: simboard-dev.e3sm.org
+    {{- with .Values.ingress.aliasHost }}
+    - host: {{ . | quote }}
+    {{- end }}
+    - host: {{ $frontendHost | quote }}
       http:
         paths:
-          - backend:
+          - path: /
+            pathType: Prefix
+            backend:
               service:
                 name: frontend
                 port:
-                  number: 80
-            path: /
-            pathType: Prefix
-    - host: simboard-dev-api.e3sm.org
+                  number: {{ .Values.ports.frontend }}
+    - host: {{ $backendHost | quote }}
       http:
         paths:
-          - backend:
+          - path: /
+            pathType: Prefix
+            backend:
               service:
                 name: backend
                 port:
-                  number: 8000
-            path: /
-            pathType: Prefix
+                  number: {{ .Values.ports.backend }}
   tls:
     - hosts:
-        - simboard-dev-api.e3sm.org
-        - simboard-dev.e3sm.org
-        - lb.simboard.development.svc.spin.nersc.org
-      secretName: simboard-tls-cert
+        - {{ $frontendHost | quote }}
+        - {{ $backendHost | quote }}
+        {{- with .Values.ingress.aliasHost }}
+        - {{ . | quote }}
+        {{- end }}
+      secretName: {{ required "set existingSecrets.tls" .Values.existingSecrets.tls | quote }}

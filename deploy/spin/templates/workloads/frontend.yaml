@@ -1,23 +1,21 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  annotations:
-    deployment.kubernetes.io/revision: '98'
-  creationTimestamp: '2025-12-18T23:21:57Z'
-  generation: 225
-  labels:
-    workload.user.cattle.io/workloadselector: apps.deployment-simboard-frontend
   name: frontend
-  namespace: simboard
-  resourceVersion: '1314626271'
-  uid: 5f7d08d6-39d4-4156-872e-9d359f531f64
+  namespace: {{ .Release.Namespace | quote }}
+{{- with .Values.rancherUserId }}
+  annotations:
+    field.cattle.io/creatorId: {{ . | quote }}
+{{- end }}
+  labels:
+    workload.user.cattle.io/workloadselector: {{ printf "apps.deployment-%s-frontend" .Release.Namespace | quote }}
 spec:
   progressDeadlineSeconds: 600
   replicas: 1
   revisionHistoryLimit: 2
   selector:
     matchLabels:
-      workload.user.cattle.io/workloadselector: apps.deployment-simboard-frontend
+      workload.user.cattle.io/workloadselector: {{ printf "apps.deployment-%s-frontend" .Release.Namespace | quote }}
   strategy:
     rollingUpdate:
       maxSurge: 25%
@@ -25,19 +23,15 @@ spec:
     type: RollingUpdate
   template:
     metadata:
-      annotations:
-        cattle.io/timestamp: '2026-11-18T19:45:43Z'
-      creationTimestamp: null
       labels:
-        workload.user.cattle.io/workloadselector: apps.deployment-simboard-frontend
-      namespace: simboard
+        workload.user.cattle.io/workloadselector: {{ printf "apps.deployment-%s-frontend" .Release.Namespace | quote }}
     spec:
       containers:
-        - image: registry.nersc.gov/e3sm/simboard/frontend:dev
-          imagePullPolicy: Always
+        - image: {{ printf "%s:%s" .Values.images.frontend.repository (required "set images.frontend.tag" .Values.images.frontend.tag) | quote }}
+          imagePullPolicy: {{ .Values.images.frontend.pullPolicy | quote }}
           name: frontend
           ports:
-            - containerPort: 80
+            - containerPort: {{ .Values.ports.frontend }}
               name: vite
               protocol: TCP
           resources: {}
@@ -58,7 +52,7 @@ spec:
           terminationMessagePolicy: File
       dnsPolicy: ClusterFirst
       imagePullSecrets:
-        - name: registry-nersc
+        - name: {{ required "set existingSecrets.registry" .Values.existingSecrets.registry | quote }}
       restartPolicy: Always
       schedulerName: default-scheduler
       securityContext: {}

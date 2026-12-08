@@ -1,22 +1,8 @@
 apiVersion: v1
 kind: Service
 metadata:
-  annotations:
-    field.cattle.io/targetWorkloadIds: '["simboard/db"]'
-    management.cattle.io/ui-managed: 'true'
-    nersc.gov/clustername: development
-    nersc.gov/serveralias: svc
-  creationTimestamp: '2025-12-18T21:44:44Z'
   name: db
-  namespace: simboard
-  ownerReferences:
-    - apiVersion: apps/v1
-      controller: true
-      kind: Deployment
-      name: db
-      uid: 1a4cbc0f-d003-489a-86e1-29891f9e2713
-  resourceVersion: '1146406899'
-  uid: f1a11774-03b8-43f9-9ba9-56d82ecd4c35
+  namespace: {{ .Release.Namespace | quote }}
 spec:
   internalTrafficPolicy: Cluster
   ipFamilies:
@@ -24,10 +10,10 @@ spec:
   ipFamilyPolicy: SingleStack
   ports:
     - name: postgres
-      port: 5432
+      port: {{ .Values.ports.db }}
       protocol: TCP
-      targetPort: 5432
+      targetPort: {{ .Values.ports.db }}
   selector:
-    workload.user.cattle.io/workloadselector: apps.deployment-simboard-db
+    workload.user.cattle.io/workloadselector: {{ printf "apps.deployment-%s-db" .Release.Namespace | quote }}
   sessionAffinity: None
   type: ClusterIP

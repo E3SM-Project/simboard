@@ -1,5 +1,13 @@
 rancherUserId: ""
 
+spin:
+  # Supply the authorized NERSC numeric UID at deploy time.
+  runAsUser: null
+  runAsGroup: 62756
+  performanceArchivePath: /global/cfs/cdirs/e3sm/performance_archive
+  oldPerformanceArchivePath: /global/cfs/cdirs/e3sm/OLD_PERF
+  diagnosticsArchivePath: /global/cfs/cdirs/e3sm/www/diagnostics_archive
+
 images:
   backend:
     repository: registry.nersc.gov/e3sm/simboard/backend
@@ -24,7 +32,16 @@ ingress:
   proxyBodySize: 325m
   frontendHost: ""
   backendHost: ""
-  tlsExtraHosts: []
+  aliasHost: ""
+
+cronJobs:
+  stagingIngestor:
+    schedule: "*/15 * * * *"
+  archiveIngestor:
+    schedule: "0 12 * * *"
+    concurrencyPolicy: Forbid
+  diagnosticsScanner:
+    schedule: "0 2,8,14,20 * * *"
 
 # Names of resources provisioned outside the chart.
 existingSecrets:

@@ -1,7 +1,3 @@
 # Keep the existing dev references and manual import template out of packages.
 dev/service-discovery/
 dev/storage/
-
-# Raw Rancher exports must not render until converted to Helm templates.
-templates/service-discovery/
-templates/workloads/

@@ -1,51 +1,47 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  annotations:
-    deployment.kubernetes.io/revision: '200'
-  creationTimestamp: '2025-12-18T21:54:11Z'
-  generation: 331
-  labels:
-    workload.user.cattle.io/workloadselector: apps.deployment-simboard-backend
   name: backend
-  namespace: simboard
-  resourceVersion: '1314201717'
-  uid: 7a1ba978-17a7-4e04-97ec-2caa57a9dc46
+  namespace: {{ .Release.Namespace | quote }}
+{{- with .Values.rancherUserId }}
+  annotations:
+    field.cattle.io/creatorId: {{ . | quote }}
+{{- end }}
+  labels:
+    workload.user.cattle.io/workloadselector: {{ printf "apps.deployment-%s-backend" .Release.Namespace | quote }}
 spec:
   progressDeadlineSeconds: 600
   replicas: 1
   revisionHistoryLimit: 2
   selector:
     matchLabels:
-      workload.user.cattle.io/workloadselector: apps.deployment-simboard-backend
+      workload.user.cattle.io/workloadselector: {{ printf "apps.deployment-%s-backend" .Release.Namespace | quote }}
+  # Serialize the Alembic init container during rollouts.
   strategy:
     rollingUpdate:
-      maxSurge: 25%
-      maxUnavailable: 25%
+      maxSurge: 0
+      maxUnavailable: 1
     type: RollingUpdate
   template:
     metadata:
-      annotations:
-        cattle.io/timestamp: '2026-11-17T23:41:00Z'
-      creationTimestamp: null
       labels:
-        workload.user.cattle.io/workloadselector: apps.deployment-simboard-backend
-      namespace: simboard
+        workload.user.cattle.io/workloadselector: {{ printf "apps.deployment-%s-backend" .Release.Namespace | quote }}
     spec:
       containers:
         - envFrom:
             - secretRef:
-                name: simboard-backend-env
+                name: {{ required "set existingSecrets.backend" .Values.existingSecrets.backend | quote }}
                 optional: false
-          image: registry.nersc.gov/e3sm/simboard/backend:dev
-          imagePullPolicy: Always
+          image: {{ printf "%s:%s" .Values.images.backend.repository (required "set images.backend.tag" .Values.images.backend.tag) | quote }}
+          imagePullPolicy: {{ .Values.images.backend.pullPolicy | quote }}
           name: backend
           ports:
-            - containerPort: 8000
+            - containerPort: {{ .Values.ports.backend }}
               name: fastapi
               protocol: TCP
           resources: {}
           securityContext:
+            runAsUser: {{ include "simboard.spinUid" . }}
             allowPrivilegeEscalation: false
             capabilities:
               add:
@@ -66,19 +62,20 @@ spec:
               readOnly: true
       dnsPolicy: ClusterFirst
       imagePullSecrets:
-        - name: registry-nersc
+        - name: {{ required "set existingSecrets.registry" .Values.existingSecrets.registry | quote }}
       initContainers:
         - command:
             - /app/migrate.sh
           envFrom:
             - secretRef:
-                name: simboard-backend-env
+                name: {{ required "set existingSecrets.backend" .Values.existingSecrets.backend | quote }}
                 optional: false
-          image: registry.nersc.gov/e3sm/simboard/backend:dev
-          imagePullPolicy: Always
+          image: {{ printf "%s:%s" .Values.images.backend.repository (required "set images.backend.tag" .Values.images.backend.tag) | quote }}
+          imagePullPolicy: {{ .Values.images.backend.pullPolicy | quote }}
           name: migrate
           resources: {}
           securityContext:
+            runAsUser: {{ include "simboard.spinUid" . }}
             allowPrivilegeEscalation: false
             capabilities:
               add:
@@ -94,15 +91,15 @@ spec:
       restartPolicy: Always
       schedulerName: default-scheduler
       securityContext:
-        fsGroup: 62756
-        runAsGroup: 62756
+        fsGroup: {{ .Values.spin.runAsGroup }}
+        runAsGroup: {{ .Values.spin.runAsGroup }}
       terminationGracePeriodSeconds: 30
       volumes:
         - hostPath:
-            path: /global/cfs/cdirs/e3sm/performance_archive
+            path: {{ .Values.spin.performanceArchivePath | quote }}
             type: Directory
           name: performance-archive
         - hostPath:
-            path: /global/cfs/cdirs/e3sm/OLD_PERF
+            path: {{ .Values.spin.oldPerformanceArchivePath | quote }}
             type: Directory
           name: archive

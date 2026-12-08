@@ -10,7 +10,7 @@ This runbook uses the Rancher UI as the primary deployment workflow.
 This document is the source of truth for Spin workload settings managed in Rancher UI.
 If a setting is not listed, leave it at Rancher defaults unless it affects
 security context, networking, storage, secrets, or image pull behavior.
-`deploy/spin/` contains sanitized dev exports for the Helm migration (#412). They are reference files; do not apply them. Rancher remains the deployment workflow until cutover.
+`deploy/spin/` contains the Helm chart under validation for #412. Rancher remains the deployment workflow until cutover; do not apply the reference exports in `deploy/spin/dev/`.
 
 ## Prerequisites (Create First)
 

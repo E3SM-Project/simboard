@@ -1,27 +1,19 @@
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  annotations:
-  creationTimestamp: '2026-10-12T18:39:33Z'
-  generation: 4
   name: nersc-diagnostics-scanner
-  namespace: simboard
-  resourceVersion: '1324623789'
-  uid: 9356aed5-abbe-42a4-b7ca-f67c0c17ce2c
+  namespace: {{ .Release.Namespace | quote }}
+{{- with .Values.rancherUserId }}
+  annotations:
+    field.cattle.io/creatorId: {{ . | quote }}
+{{- end }}
 spec:
   concurrencyPolicy: Forbid
   failedJobsHistoryLimit: 3
   jobTemplate:
-    metadata:
-      annotations:
-      creationTimestamp: null
-      namespace: simboard
     spec:
       backoffLimit: 0
       template:
-        metadata:
-          annotations:
-          creationTimestamp: null
         spec:
           affinity: {}
           containers:
@@ -34,13 +26,14 @@ spec:
                 - python
               envFrom:
                 - secretRef:
-                    name: nersc-diagnostics-scanner-env
+                    name: {{ required "set existingSecrets.diagnosticsScanner" .Values.existingSecrets.diagnosticsScanner | quote }}
                     optional: false
-              image: registry.nersc.gov/e3sm/simboard/backend:dev
-              imagePullPolicy: Always
+              image: {{ printf "%s:%s" .Values.images.backend.repository (required "set images.backend.tag" .Values.images.backend.tag) | quote }}
+              imagePullPolicy: {{ .Values.images.backend.pullPolicy | quote }}
               name: nersc-diagnostics-scanner
               resources: {}
               securityContext:
+                runAsUser: {{ include "simboard.spinUid" . }}
                 allowPrivilegeEscalation: false
                 capabilities:
                   drop:
@@ -51,24 +44,24 @@ spec:
               terminationMessagePath: /dev/termination-log
               terminationMessagePolicy: File
               volumeMounts:
-                - mountPath: /global/cfs/cdirs/e3sm/www/diagnostics_archive
+                - mountPath: {{ .Values.spin.diagnosticsArchivePath | quote }}
                   name: diagnostics
                   readOnly: true
               workingDir: /app
           dnsPolicy: ClusterFirst
           imagePullSecrets:
-            - name: registry-nersc
+            - name: {{ required "set existingSecrets.registry" .Values.existingSecrets.registry | quote }}
           restartPolicy: Never
           schedulerName: default-scheduler
           securityContext:
-            fsGroup: 62756
-            runAsGroup: 62756
+            fsGroup: {{ .Values.spin.runAsGroup }}
+            runAsGroup: {{ .Values.spin.runAsGroup }}
           terminationGracePeriodSeconds: 30
           volumes:
             - hostPath:
-                path: /global/cfs/cdirs/e3sm/www/diagnostics_archive
+                path: {{ .Values.spin.diagnosticsArchivePath | quote }}
                 type: Directory
               name: diagnostics
-  schedule: 0 2,8,14,20 * * *
+  schedule: {{ .Values.cronJobs.diagnosticsScanner.schedule | quote }}
   successfulJobsHistoryLimit: 4
   suspend: false
