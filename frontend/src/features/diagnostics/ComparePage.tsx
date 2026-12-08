@@ -39,7 +39,14 @@ import {
   parseCompareState,
 } from '@/features/diagnostics/compareState';
 import { useComparisonBasket } from '@/features/diagnostics/comparisonBasket';
-import { comparisonGroupId, loadComparisonGroups } from '@/features/diagnostics/comparisonGroups';
+import {
+  allSetsQueryKey,
+  comparisonGroupId,
+  comparisonGroupsQueryKey,
+  comparisonGroupsStaleTime,
+  comparisonStaleTime,
+  loadComparisonGroups,
+} from '@/features/diagnostics/comparisonGroups';
 import { CaseBacklink } from '@/features/diagnostics/components/CaseBacklink';
 import { RunEditor } from '@/features/diagnostics/components/RunEditor';
 import type {
@@ -107,28 +114,33 @@ export const ComparePage = () => {
     ...run,
     entry: selectedRuns.find((item) => item.url === run.url)?.entry,
   }));
+  const selection = state.selected ?? state.runs;
+  const groupsKey = comparisonGroupsQueryKey(selection);
   const groupQuery = useQuery({
-    queryKey: ['diagnostics', 'comparison-groups', state.selected ?? state.runs],
-    queryFn: () => loadComparisonGroups(client, state.selected ?? state.runs),
-    enabled: selectedRuns.length > 1,
-    staleTime: 10 * 60_000,
+    queryKey: groupsKey,
+    queryFn: () => loadComparisonGroups(client, selection),
+    enabled: selection.length > 1,
+    staleTime: (query) => comparisonGroupsStaleTime(query.state.data),
     retry: false,
   });
   const comparisonGroups = useMemo(() => groupQuery.data ?? [], [groupQuery.data]);
   const comparisonId = comparisonGroupId(state.runs);
+  const firstGroup =
+    !state.selected &&
+    comparisonGroups.length > 1 &&
+    comparisonGroups.every((group) => group.plots.size)
+      ? comparisonGroups[0]
+      : undefined;
+  // An ungrouped link may name incompatible runs. Resolve the active group
+  // before fetching a combined comparison, unless the link already names it.
+  const resolvingGroup = !state.selected && state.runs.length > 1 && groupQuery.isPending;
 
   useEffect(() => {
-    if (
-      state.selected ||
-      comparisonGroups.length < 2 ||
-      comparisonGroups.some((group) => !group.plots.size)
-    )
-      return;
-    const first = comparisonGroups[0];
-    setParams(compareSearch({ ...state, runs: first.runs, selected: state.runs }), {
+    if (!firstGroup) return;
+    setParams(compareSearch({ ...state, runs: firstGroup.runs, selected: state.runs }), {
       replace: true,
     });
-  }, [comparisonGroups, state, setParams]);
+  }, [firstGroup, state, setParams]);
 
   useEffect(() => saveWorkspace({ filter }), [filter]);
 
@@ -187,8 +199,12 @@ export const ComparePage = () => {
   const query = useQuery({
     queryKey: ['diagnostics', 'compare', state.runs, state.set],
     queryFn: () => compareRuns(state.runs, state.set),
-    enabled: state.runs.length > 0 && state.runs.length <= MAX_COMPARED_RUNS,
-    staleTime: 10 * 60_000,
+    enabled:
+      state.runs.length > 0 &&
+      state.runs.length <= MAX_COMPARED_RUNS &&
+      !resolvingGroup &&
+      !firstGroup,
+    staleTime: (query) => comparisonStaleTime(query.state.data),
   });
 
   const update = useCallback(
@@ -216,11 +232,30 @@ export const ComparePage = () => {
   // Keep the URL naming exactly what is shown. While another set loads, the
   // previous response is still on screen and must not pull the URL back.
   useEffect(() => {
-    if (query.isPlaceholderData) return;
+    if (firstGroup || query.isPlaceholderData) return;
     if (detail && activePlot && (state.set !== detail.name || state.plot !== activePlot.key)) {
+      // Naming the default set in the URL changes the query key; reuse this
+      // response under that name instead of asking the backend again.
+      if (data && state.set !== detail.name) {
+        const resolved = ['diagnostics', 'compare', state.runs, detail.name];
+        if (!client.getQueryData(resolved))
+          client.setQueryData(resolved, data, { updatedAt: query.dataUpdatedAt });
+      }
       update({ set: detail.name, plot: activePlot.key });
     }
-  }, [activePlot, detail, query.isPlaceholderData, state.plot, state.set, update]);
+  }, [
+    activePlot,
+    client,
+    data,
+    detail,
+    firstGroup,
+    query.dataUpdatedAt,
+    query.isPlaceholderData,
+    state.plot,
+    state.runs,
+    state.set,
+    update,
+  ]);
 
   const step = useCallback(
     (delta: number) => {
@@ -414,7 +449,8 @@ export const ComparePage = () => {
                   {comparisonGroups.filter((item) => item.title === group.title).length > 1
                     ? ` · Group ${index + 1}`
                     : ''}{' '}
-                  ({group.runs.length} {group.runs.length === 1 ? 'set' : 'sets'}){!group.plots.size ? ' · No plots' : ''}
+                  ({group.runs.length} {group.runs.length === 1 ? 'set' : 'sets'})
+                  {!group.plots.size ? ' · No plots' : ''}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -435,7 +471,7 @@ export const ComparePage = () => {
           This link has {state.runs.length} sets; compare at most {MAX_COMPARED_RUNS} at a time. Use
           Edit sets to remove some.
         </Alert>
-      ) : query.isLoading ? (
+      ) : query.isLoading || (!data && (resolvingGroup || firstGroup)) ? (
         <LoadingState kind="section" label="Reading each set's published plots…" />
       ) : query.isError ? (
         <Alert variant="error" role="group" className="flex flex-wrap items-center gap-2">
@@ -453,7 +489,8 @@ export const ComparePage = () => {
           ) : null}
           {partial.length > 0 ? (
             <Alert variant="warning">
-              Only partly read, so some shared plots may be missing: {names(partial)}.
+              Only partly read, so some shared plots may be missing: {names(partial)}. If retrying
+              returns the same results, try again in about a minute.
             </Alert>
           ) : null}
           {failed.length || partial.length ? (
@@ -461,7 +498,13 @@ export const ComparePage = () => {
               variant="outline"
               size="sm"
               disabled={query.isFetching}
-              onClick={() => void query.refetch()}
+              onClick={() => {
+                // Refresh only the grouping inputs used by this comparison.
+                for (const run of selection)
+                  void client.invalidateQueries({ queryKey: allSetsQueryKey(run), exact: true });
+                void client.invalidateQueries({ queryKey: groupsKey, exact: true });
+                void query.refetch();
+              }}
             >
               Retry diagnostics
             </Button>
