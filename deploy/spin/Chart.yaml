@@ -1,0 +1,5 @@
+apiVersion: v2
+name: simboard
+description: SimBoard deployment for NERSC Spin
+type: application
+version: 0.1.0

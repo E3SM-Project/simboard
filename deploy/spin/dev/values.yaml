@@ -1,0 +1,15 @@
+images:
+  backend:
+    tag: dev
+    pullPolicy: Always
+  frontend:
+    tag: dev
+    pullPolicy: Always
+
+ingress:
+  frontendHost: simboard-dev.e3sm.org
+  backendHost: simboard-dev-api.e3sm.org
+  tlsExtraHosts:
+    - lb.simboard.development.svc.spin.nersc.org
+
+existingDbClaim: db-simboard-pvc

@@ -1,0 +1,39 @@
+rancherUserId: ""
+
+images:
+  backend:
+    repository: registry.nersc.gov/e3sm/simboard/backend
+    tag: ""
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: registry.nersc.gov/e3sm/simboard/frontend
+    tag: ""
+    pullPolicy: IfNotPresent
+  db:
+    repository: postgres
+    tag: "17"
+    pullPolicy: Always
+
+ports:
+  backend: 8000
+  frontend: 80
+  db: 5432
+
+ingress:
+  className: nginx
+  proxyBodySize: 325m
+  frontendHost: ""
+  backendHost: ""
+  tlsExtraHosts: []
+
+# Names of resources provisioned outside the chart.
+existingSecrets:
+  registry: registry-nersc
+  backend: simboard-backend-env
+  db: simboard-db
+  tls: simboard-tls-cert
+  stagingIngestor: nersc-staging-ingestor-env
+  archiveIngestor: nersc-archive-ingestor-env
+  diagnosticsScanner: nersc-diagnostics-scanner-env
+
+existingDbClaim: ""
