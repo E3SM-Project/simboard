@@ -20,12 +20,12 @@ workspace instead.
 
 - [Compare diagnostic plots](compare-diagnostics.md) from E3SM Diags or
   MPAS-Analysis output.
+- [Publish zppy diagnostics links](diagnostics.md) so others can open the output
+  from a catalog case.
 - [Check ingestion coverage](ingestion-coverage.md) if a case isn’t in the
   catalog yet.
 - [Upload a performance archive](manual-upload.md) if automated ingestion hasn’t
   collected it.
-- [Publish zppy diagnostics links](diagnostics.md) so others can open the output
-  from a catalog case.
 
 ## Need help?
 

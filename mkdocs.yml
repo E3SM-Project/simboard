@@ -18,18 +18,18 @@ nav:
   - User Guide:
       - Overview: user/index.md
       - Compare Diagnostics: user/compare-diagnostics.md
+      - Publish Diagnostics Links: user/diagnostics.md
       - Ingestion Coverage: user/ingestion-coverage.md
       - Upload a Performance Archive: user/manual-upload.md
-      - Publish Diagnostics Links: user/diagnostics.md
   - Developer:
       - Developer Guide: developer/index.md
       - Backend Guide: backend/README.md
       - Frontend Guide: frontend/README.md
       - Frontend Design System: design-system.md
-  - Architecture:
-      - Metadata Ingestion: architecture/metadata-ingestion.md
-      - Diagnostics Linkage: architecture/diagnostics-linkage.md
-      - Diagnostics Comparison: architecture/diagnostics-comparison.md
+      - Architecture:
+          - Metadata Ingestion: architecture/metadata-ingestion.md
+          - Diagnostics Linkage: architecture/diagnostics-linkage.md
+          - Diagnostics Comparison: architecture/diagnostics-comparison.md
   - Operations:
       - Operations Overview: operations/index.md
       - CI/CD: cicd/README.md
