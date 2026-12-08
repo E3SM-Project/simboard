@@ -16,7 +16,7 @@ security context, networking, storage, secrets, or image pull behavior.
 
 Rehearse the fresh production install (#304) in a separate `simboard-test` namespace in the **E3SM Spin development project**. Leave the existing `simboard` namespace alone; release names do not prevent collisions there.
 
-1. **Set up test resources.** Provision a separate PVC, Secrets, and frontend/API DNS and TLS. Before installing, privately verify that both backend database URLs point to the namespace-local `db` Service and test databases. The migration init container runs on startup. Never reuse dev/prod database credentials.
+1. **Set up test resources.** Provision a separate PVC, test DNS/TLS, and registry access. [Create the backend and database Secrets together](#secret-templates), then fill them in Rancher. Skip ingestion Secrets while the jobs are suspended. Before installing, verify both database URLs point to the namespace-local `db` Service and test databases; migrations run on startup.
 2. **Set test values.** In a private override file, set `existingDbClaim` to the test PVC, both Ingress hosts to the test hosts, `ingress.aliasHost: ""`, and `cronJobs.suspend: true`. Set `images.frontend.tag` to a unique test build made with `VITE_API_BASE_URL` pointing to the test API. Do not overwrite shared image tags.
 3. **Preview from the repo root.** Set `TEST_VALUES`, `SPIN_DEV_CONTEXT`, `NERSC_UID`, and `RANCHER_USERID`. Confirm the Rancher CLI targets the same development cluster as Helm. In Bash:
 
@@ -33,6 +33,21 @@ Rehearse the fresh production install (#304) in a separate `simboard-test` names
    Check for the test namespace and hosts, suspended CronJobs, and no Secret, PVC, or LoadBalancer. Run `rancher kubectl -n simboard-test apply --dry-run=server -f "$rendered"`. Stop if any check fails.
 4. **Install and verify.** Run `helm install simboard-test "$chart" "${args[@]}" --wait`. Check the `migrate` logs and confirm the test frontend uses the test API over HTTPS. Write a test DB record, change a test image tag, and run `helm upgrade simboard-test "$chart" "${args[@]}" --wait`. Confirm the new image, the same PVC and record, and no ingestion Jobs.
 5. **Clean up.** Run `helm uninstall simboard-test -n simboard-test --kube-context "${SPIN_DEV_CONTEXT:?}"`. Remove the temporary render and, once the test data is disposable, the test PVC, Secrets, and DNS records separately.
+
+## Secret templates
+
+For a **new namespace**, create only the Secrets you need in one command. For `simboard-test`:
+
+```bash
+secrets=deploy/spin/dev/storage/secrets
+rancher kubectl -n simboard-test create \
+  -f "$secrets/simboard-backend-env.template.yaml" \
+  -f "$secrets/simboard-db.template.yaml"
+```
+
+In Rancher, filter to `simboard-test` and open **Storage → Secrets**. Fill the credentials, replace the dev origins and OAuth URLs with test settings, and create the TLS and registry Secrets separately. **Do not install Helm until the required values are populated.** For existing namespaces, reuse the existing Secrets.
+
+Pre-commit and CI guard the tracked templates. If you fill a file locally instead, keep it outside the Git checkout.
 
 ## Prerequisites (Create First)
 

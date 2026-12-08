@@ -1,4 +1,14 @@
 repos:
+  - repo: local
+    hooks:
+      - id: spin-secret-templates
+        name: Check Spin Secret templates for populated credentials
+        entry: uv run --project backend --no-sync python deploy/spin/dev/storage/check_secret_templates.py
+        language: system
+        pass_filenames: false
+        files: ^deploy/spin/dev/storage/
+        fail_fast: true
+
   # ------------------------
   # General sanity checks
   # ------------------------

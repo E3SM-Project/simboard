@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - backend/**
+      - deploy/spin/dev/storage/**
       - .pre-commit-config.yaml
       - .github/workflows/backend-ci.yml
   push:
     branches: [main]
     paths:
       - backend/**
+      - deploy/spin/dev/storage/**
       - .pre-commit-config.yaml
       - .github/workflows/backend-ci.yml
   workflow_dispatch: {}
