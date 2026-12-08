@@ -26,6 +26,9 @@ Pasted run URL ────────────┴→ Read catalogs → Matc
 - The in-memory caches have size and expiry limits. A missing page (`ABSENT`)
   can represent no published output. A failed read (`FAILED`) cannot: an
   archive outage is not cached as an empty result.
+- Concurrent requests for one run share a single archive read. Complete
+  catalogs are cached for the full lifetime; partial catalogs are cached
+  briefly so a busy archive is not re-read on every request.
 
 ## Plot matching
 
@@ -38,6 +41,8 @@ Pasted run URL ────────────┴→ Read catalogs → Matc
 - The response includes published image paths for the selected set. For
   supported E3SM Diags composites, it also includes crop coordinates for the
   test, reference, and difference panels.
+- With `allSets`, the response details every shared set, so the page can group
+  incompatible selections with one request per run instead of one per set.
 
 [Store diagnostics run and plot catalogs at ingestion (#514)](https://github.com/E3SM-Project/simboard/issues/514)
 tracks moving archive reads out of the page-loading path for ingested runs.
