@@ -18,20 +18,20 @@ SimBoard), inspect their configuration, provenance, and related artifacts, and
 compare execution metadata side by side. Open associated performance results
 in PACE when a direct link is available, or search PACE from the execution
 page. The Diagnostics workspace lets you compare supported published plots.
+SimBoard links to published results rather than serving raw model output.
 
 ## Why SimBoard Exists
 
-As the number of E3SM simulations grows, it gets harder to track how runs
-were configured and where their results live. During code review, for example,
-a developer comparing a change against a reference simulation needs both runs'
-configurations, provenance, and diagnostics. SimBoard brings that context
-together and links to published results rather than serving raw model output.
-That makes it easier to understand differences and reproduce experiments
-without searching across archives, notes, and scattered links.
+E3SM researchers and developers compare simulations to understand how changes
+in model setup or code affect results. SimBoard brings configurations,
+provenance, and links to diagnostics together so they can interpret differences
+and reproduce experiments.
 
 ## Current Capabilities
 
 - Ingest packaged simulation archives into normalized case and execution records
+- Support automated performance metadata ingestion with configurations for Perlmutter (NERSC),
+  Chrysalis (LCRC), and Compy (PNNL). See [Ingestion Coverage](docs/user/ingestion-coverage.md).
 - Browse executions and cases from the UI
 - View case details, execution details, artifacts, and external links
 - Compare selected executions side by side

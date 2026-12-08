@@ -2,10 +2,12 @@
 
 SimBoard is an E3SM web platform for finding, understanding, and comparing
 model simulations. Browse cases and individual runs (called *executions*),
-compare their metadata side by side, and inspect their configurations,
-provenance, and artifacts. You can also compare supported published diagnostics
-and find associated performance results in PACE. SimBoard links to published
-results rather than serving raw model output.
+compare published diagnostic plots, and find performance results in PACE.
+
+Researchers and developers compare simulations to see how changes in model
+setup or code affect results. SimBoard brings configurations, provenance, and
+links to published results together to help them interpret differences and
+reproduce experiments. It does not serve raw model output.
 
 ## For Users
 
