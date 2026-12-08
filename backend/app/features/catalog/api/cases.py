@@ -29,6 +29,7 @@ from app.features.catalog.queries import (
     completed_execution_summary_subquery,
     creator_filter_options_for_query,
     distinct_query_values,
+    execution_count_bounds,
     filtered_case_list_query,
     filtered_cases_for_facets,
     filtered_executions_for_facets,
@@ -92,6 +93,12 @@ def list_cases(
         False,
         description="Only cases that link to published diagnostics.",
     ),
+    min_executions: int | None = Query(
+        None, ge=0, description="Only cases with at least this many executions."
+    ),
+    max_executions: int | None = Query(
+        None, ge=0, description="Only cases with at most this many executions."
+    ),
     sort_by: str = Query(
         "updated_at",
         pattern=(
@@ -131,6 +138,8 @@ def list_cases(
         rows_query = rows_query.filter(latest_execution.c.latest_run_activity >= cutoff)
     if past_execution:
         rows_query = rows_query.filter(latest_execution.c.latest_run_activity < cutoff)
+    if bounds := execution_count_bounds(db, min_executions, max_executions):
+        rows_query = rows_query.filter(*bounds)
 
     total = rows_query.order_by(None).count()
     ordering = case_list_ordering(
@@ -201,6 +210,8 @@ def get_case_filter_options(
     git_tag: str | None = Query(None),
     created_by: UUID | None = Query(None),
     simulation_type: CaseSimulationType | None = Query(None),
+    min_executions: int | None = Query(None, ge=0),
+    max_executions: int | None = Query(None, ge=0),
 ) -> CaseFilterOptionsOut:
     """Return scalar case facets constrained by all other active filters."""
     filters = {
@@ -217,6 +228,8 @@ def get_case_filter_options(
         "git_tag": git_tag,
         "created_by": created_by,
         "simulation_type": simulation_type,
+        "min_executions": min_executions,
+        "max_executions": max_executions,
     }
 
     def case_query(exclude: str):
