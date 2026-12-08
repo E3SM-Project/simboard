@@ -62,4 +62,4 @@ spec:
               name: staging
   schedule: {{ .Values.cronJobs.stagingIngestor.schedule | quote }}
   successfulJobsHistoryLimit: 3
-  suspend: false
+  suspend: {{ .Values.cronJobs.suspend | toJson }}

@@ -62,4 +62,4 @@ spec:
               name: archive
   schedule: {{ .Values.cronJobs.archiveIngestor.schedule | quote }}
   successfulJobsHistoryLimit: 7
-  suspend: false
+  suspend: {{ .Values.cronJobs.suspend | toJson }}

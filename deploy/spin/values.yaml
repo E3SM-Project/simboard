@@ -35,6 +35,7 @@ ingress:
   aliasHost: ""
 
 cronJobs:
+  suspend: false
   stagingIngestor:
     schedule: "*/15 * * * *"
   archiveIngestor:

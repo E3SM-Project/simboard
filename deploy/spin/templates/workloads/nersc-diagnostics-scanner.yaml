@@ -64,4 +64,4 @@ spec:
               name: diagnostics
   schedule: {{ .Values.cronJobs.diagnosticsScanner.schedule | quote }}
   successfulJobsHistoryLimit: 4
-  suspend: false
+  suspend: {{ .Values.cronJobs.suspend | toJson }}
