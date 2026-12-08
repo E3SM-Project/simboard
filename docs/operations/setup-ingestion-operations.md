@@ -38,6 +38,9 @@ site-specific filesystem, scheduler, module, or network configuration.
 
 Use path ingestion for Perlmutter data mounted in NERSC Spin. Use archive upload for Chrysalis and other remote sites. Create the service account and token first: [HPC API Token Authentication](hpc-api-token-authentication.md).
 
+See [Metadata Ingestion Architecture](../architecture/metadata-ingestion.md)
+for how these jobs collect and submit metadata.
+
 ## Remote-site operations
 
 ### Define the deployment root
@@ -610,6 +613,8 @@ interactive diagnostics Make targets to stream the retained log to the console.
 The scanner links published zppy diagnostics to existing SimBoard cases. Publish
 output using [Configure zppy Diagnostics for SimBoard](../user/diagnostics.md)
 and verify the machine's archive in `backend/app/scripts/ingestion/diagnostics_archives.py`.
+See [Diagnostics Linkage](../architecture/diagnostics-linkage.md) for how the
+scanner matches published output to cases and records successful links.
 
 ### Scheduled scans on Chrysalis
 

@@ -12,15 +12,26 @@
 
 ## Overview
 
-SimBoard is an E3SM-focused catalog for simulation metadata. It turns simulation archives and run metadata into a browsable, comparable record of cases, executions, provenance, and related artifacts.
+SimBoard is an E3SM web platform for finding, understanding, and comparing
+model simulations. Browse cases and individual runs (called *executions* in
+SimBoard), inspect their configuration, provenance, and related artifacts, and
+compare execution metadata side by side. Open associated performance results
+in PACE when a direct link is available, or search PACE from the execution
+page. The Diagnostics workspace lets you compare supported published plots.
+SimBoard links to published results rather than serving raw model output.
 
 ## Why SimBoard Exists
 
-SimBoard exists so researchers and maintainers do not have to reconstruct simulation context from raw files, ad hoc notes, and scattered links. The repository is centered on simulation metadata, comparison, and provenance rather than raw model output serving.
+E3SM researchers and developers compare simulations to understand how changes
+in model setup or code affect results. SimBoard brings configurations,
+provenance, and links to diagnostics together so they can interpret differences
+and reproduce experiments.
 
 ## Current Capabilities
 
 - Ingest packaged simulation archives into normalized case and execution records
+- Support automated performance metadata ingestion with configurations for Perlmutter (NERSC),
+  Chrysalis (LCRC), and Compy (PNNL). See [Ingestion Coverage](docs/user/ingestion-coverage.md).
 - Browse executions and cases from the UI
 - View case details, execution details, artifacts, and external links
 - Compare selected executions side by side

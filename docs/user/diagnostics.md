@@ -4,7 +4,7 @@ zppy publishes diagnostics web output; SimBoard links that output to an existing
 
 ## Configure zppy for SimBoard
 
-In zppy configuration, enable SimBoard with `[simboard] enabled = True`. Set `simulation_type` to `production` or `development`; it defaults to `development`. `none` cannot be used while SimBoard is enabled. When no `www` path is provided, zppy uses the Mache web-portal configuration to infer it; you can also provide an explicit override. See the [zppy SimBoard configuration guide](https://web.lcrc.anl.gov/public/e3sm/diagnostic_output/ac.forsyth2/zppy_docs_pr841_20260730/html/user_guide/tasks/simboard.html) for the exact configuration.
+In zppy configuration, enable SimBoard with `[simboard] enabled = True`. Set `simulation_type` to `production` or `development`; it defaults to `development`. `none` cannot be used while SimBoard is enabled. When no `www` path is provided, zppy uses the Mache web-portal configuration to infer it; you can also provide an explicit override. See the [zppy SimBoard configuration guide](https://docs.e3sm.org/zppy/_build/html/main/user_guide/tasks/simboard.html#configuration-example) for the configuration options. Use the SimBoard archive layout below for the output path: the upstream guide omits the required publisher username segment for development output.
 
 To promote diagnostics from `development` to `production`, follow zppy's manual move/copy process. Do not treat promotion as a SimBoard link update.
 
