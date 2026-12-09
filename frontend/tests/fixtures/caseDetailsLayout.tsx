@@ -13,6 +13,7 @@ import {
   CaseConfigurationDetails,
   CaseConfigurationSummary,
 } from '../../src/features/catalog/components/CaseConfiguration';
+import { CaseQuickLook } from '../../src/features/diagnostics/components/CaseQuickLook';
 import {
   DiagnosticsResourceLink,
   DiagnosticsRunsCard,
@@ -141,6 +142,7 @@ function FixtureCasePage() {
     <CaseDetailsPage
       renderDiagnostics={(options) => <DiagnosticsRunsCard {...options} />}
       renderDiagnosticsResource={(options) => <DiagnosticsResourceLink {...options} />}
+      renderQuickLook={({ caseId }) => <CaseQuickLook caseId={caseId} />}
       selectedCaseExecutionIdsByCase={selectedIds}
       setSelectedCaseExecutionIdsForCase={(caseId, ids) => setSelectedIds({ [caseId]: ids })}
       renderCompareSection={({ caseId, onClose }) => (
@@ -220,6 +222,11 @@ async function run() {
     check(
       !requests.some((url) => url.includes('/diagnostics/runs')),
       'Cases without diagnostic links do not request diagnostics discovery',
+    );
+    check(
+      !requests.some((url) => url.includes('/diagnostics/highlights')) &&
+        !document.querySelector('[data-case-quick-look]'),
+      'Cases without diagnostic links have no quick look',
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
 

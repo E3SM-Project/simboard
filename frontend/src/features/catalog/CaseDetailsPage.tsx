@@ -141,6 +141,8 @@ interface CaseDetailsPageProps {
     directories: { url: string; label: string | null }[];
   }) => React.ReactNode;
   renderDiagnosticsResource?: (options: { caseId: string; url: string }) => React.ReactNode;
+  /** Headline diagnostics shown above the metadata; the diagnostics feature owns it. */
+  renderQuickLook?: (options: { caseId: string }) => React.ReactNode;
   selectedCaseExecutionIdsByCase: Record<string, string[]>;
   setSelectedCaseExecutionIdsForCase: (caseId: string, ids: string[]) => void;
 }
@@ -303,6 +305,7 @@ export const CaseDetailsPage = ({
   renderCompareSection,
   renderDiagnostics,
   renderDiagnosticsResource,
+  renderQuickLook,
   selectedCaseExecutionIdsByCase,
   setSelectedCaseExecutionIdsForCase,
 }: CaseDetailsPageProps) => {
@@ -855,6 +858,10 @@ export const CaseDetailsPage = ({
           </Button>
         </div>
       </div>
+
+      {renderQuickLook && caseRecord.links.some((link) => link.kind === 'diagnostic')
+        ? renderQuickLook({ caseId: caseRecord.id })
+        : null}
 
       <div>
         <Card className="border-border bg-muted-subtle/40 shadow-sm" data-case-metadata>
