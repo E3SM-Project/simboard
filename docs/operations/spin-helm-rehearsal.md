@@ -18,7 +18,20 @@ Rehearse the fresh Helm install for [#304](https://github.com/E3SM-Project/simbo
 
 ## 2. Provision test Secrets and DNS
 
-From the repo root, use the [Rancher CLI](https://docs.nersc.gov/services/spin/cli/) in the E3SM **development** project to create both Secret entries in one command:
+On a Perlmutter login node, load the Spin module in the shell you'll use for the rehearsal:
+
+```bash
+module load spin/2.0
+rancher --version
+```
+
+If you haven't logged in yet or your token expired, follow [NERSC's Rancher CLI login instructions](https://docs.nersc.gov/services/spin/cli/#generate-the-api-credentials-login) and select the **E3SM project on the development cluster**. Verify that the CLI can see the rehearsal PVC before creating any Secrets:
+
+```bash
+rancher kubectl -n simboard-test get pvc db-simboard-test-pvc
+```
+
+From the repo root, create both Secret entries in one command:
 
 ```bash
 secrets=deploy/spin/dev/storage/secrets
@@ -33,23 +46,14 @@ rancher kubectl -n simboard-test create \
 
 ## 3. Set rehearsal values
 
-Use a frontend image built against the test HTTPS API origin. **Do not run the Build Frontend (Dev) workflow:** it overwrites the shared `dev` tag. If you need a test build, run `docker login registry.nersc.gov`, set `TEST_API_ORIGIN` to the test origin, and set `TEST_FRONTEND_TAG` to an unused rehearsal tag. From the repo root:
-
-```bash
-docker buildx build --platform linux/amd64 \
-  --build-arg "VITE_API_BASE_URL=${TEST_API_ORIGIN:?}" \
-  -t "registry.nersc.gov/e3sm/simboard/frontend:${TEST_FRONTEND_TAG:?}" \
-  --push frontend
-```
-
-Create a local override file with your test hosts and tags. Never overwrite a shared dev or release tag.
+Create `$HOME/simboard-test.values.yaml` with the YAML below, replacing both example hostnames. If the file already exists, edit it in place. Do not edit `deploy/spin/dev/values.yaml` or put credentials in the override file.
 
 ```yaml
 images:
   backend:
-    tag: REPLACE_WITH_BACKEND_COMMIT_TAG
+    tag: dev
   frontend:
-    tag: REPLACE_WITH_TEST_FRONTEND_TAG
+    tag: dev
 existingDbClaim: db-simboard-test-pvc
 ingress:
   frontendHost: simboard-test.example.org
@@ -59,16 +63,21 @@ cronJobs:
   suspend: true
 ```
 
-Do not inherit the dev Ingress alias. If you need a Spin alias for your DNS setup, use `lb.simboard-test.development.svc.spin.nersc.org` instead.
+Use the published `dev` tags as shown, or pin `sha-<commit>` tags from the [dev build logs](deployment-and-release.md#dev-builds-push-to-main). No new build or registry push is needed.
+
+**The dev frontend image points to the live dev API.** Check the two test HTTPS health endpoints directly; don't use the browser app for login or writes. Testing the browser against the test API would require a separate frontend build.
+
+Leave `ingress.aliasHost` empty unless your DNS setup needs a Spin alias. Use `lb.simboard-test.development.svc.spin.nersc.org` if needed, never the live dev alias.
 
 ## 4. Preview and install with Helm
 
-[Configure Helm for Spin](https://docs.nersc.gov/services/spin/helm/). Set `SPIN_DEV_CONTEXT` to the development kubeconfig context, `TEST_VALUES` to your override file path, `NERSC_UID` to your authorized numeric UID, and `RANCHER_USERID` to your Rancher user ID. Confirm the Rancher CLI project and Helm context both target Spin development. From the repo root, in Bash:
+[Configure Helm for Spin](https://docs.nersc.gov/services/spin/helm/). Set `SPIN_DEV_CONTEXT` to the development kubeconfig context, `NERSC_UID` to your authorized numeric UID, and `RANCHER_USERID` to your Rancher user ID. Confirm the Rancher CLI project and Helm context both target Spin development. From the repo root, in Bash:
 
 ```bash
 chart=deploy/spin
+test_values="${TEST_VALUES:-$HOME/simboard-test.values.yaml}"
 args=(--kube-context "${SPIN_DEV_CONTEXT:?}" -n simboard-test
-  -f "$chart/dev/values.yaml" -f "${TEST_VALUES:?}"
+  -f "$chart/dev/values.yaml" -f "$test_values"
   --set "spin.runAsUser=${NERSC_UID:?}" --set-string "rancherUserId=${RANCHER_USERID:?}")
 rendered=$(mktemp)
 helm lint "$chart" "${args[@]}" &&
@@ -89,6 +98,6 @@ helm install simboard-test "$chart" "${args[@]}" --wait
 
 ## 5. Verify, upgrade, and clean up
 
-1. In Rancher under **Workloads → Pods**, check that the test pods are ready and the backend's `migrate` init container succeeded. Check the frontend `/health` and API `/api/v1/health` over HTTPS. In the browser, confirm the frontend calls only the test API.
-2. Write a disposable record to the test database. Select another backend commit tag in the override and run `helm upgrade simboard-test "$chart" "${args[@]}" --wait`. Verify the new image, the same PVC and record, and that no ingestion Jobs started.
-3. Run `helm uninstall simboard-test -n simboard-test --kube-context "${SPIN_DEV_CONTEXT:?}"`, then `rm -f "$rendered"`. Helm does not delete the separately provisioned resources. Once the test data is disposable, remove the test PVC and Secrets in Rancher, and retire the test DNS records and image tag if no longer needed.
+1. In Rancher under **Workloads → Pods**, check that the test pods are ready and the backend's `migrate` init container succeeded. Use `curl -fsS` against the test frontend's `/health` and the test API's `/api/v1/health` over HTTPS.
+2. Write a disposable record directly to the test database, not through the browser app. Select another published backend commit tag in the override and run `helm upgrade simboard-test "$chart" "${args[@]}" --wait`. Verify the new image, the same PVC and record, and that no ingestion Jobs started.
+3. Run `helm uninstall simboard-test -n simboard-test --kube-context "${SPIN_DEV_CONTEXT:?}"`, then `rm -f "$rendered"`. Helm does not delete the separately provisioned resources. Once the test data is disposable, remove the test PVC and Secrets in Rancher, and retire the test DNS records if no longer needed.
