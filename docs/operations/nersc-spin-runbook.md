@@ -53,7 +53,7 @@ Environment variable keys:
 
 | Key                          | Required | Example/Allowed Value                  | Used By              |
 | ---------------------------- | -------- | -------------------------------------- | -------------------- |
-| `ENV`                        | Yes      | `development`, `staging`, `production` | `backend`, `migrate` |
+| `ENV`                        | Yes      | `production` (read container environment, not a local `.env` file) | `backend`, `migrate` |
 | `ENVIRONMENT`                | Yes      | `local`, `dev`, `prod`                 | `backend`, `migrate` |
 | `PORT`                       | Yes      | `8000`                                 | `backend`, `migrate` |
 | `FRONTEND_ORIGIN`            | Yes      | frontend origin URL                    | `backend`, `migrate` |
