@@ -44,5 +44,18 @@ Pasted run URL ────────────┴→ Read catalogs → Matc
 - With `allSets`, the response details every shared set, so the page can group
   incompatible selections with one request per run instead of one per set.
 
+## Case quick look
+
+- `GET /cases/{case_id}/diagnostics/highlights` returns a few headline plots
+  from one of the case's E3SM Diags runs, for the top of the case page
+  ([#24](https://github.com/E3SM-Project/simboard/issues/24)).
+- `highlights.py` picks the run (`default_run`) and the plots
+  (`HEADLINE_VARIABLES`, then the CMIP6 summary figures). The set is the same
+  for every case and is not yet configurable per case or group.
+- A quick look reads two viewer pages of one run, not the run's whole catalog,
+  and is cached and shared between concurrent requests like a catalog.
+- A case with no E3SM Diags run, or a run without any headline plot, returns
+  no plots and the page shows no quick look.
+
 [Store diagnostics run and plot catalogs at ingestion (#514)](https://github.com/E3SM-Project/simboard/issues/514)
 tracks moving archive reads out of the page-loading path for ingested runs.

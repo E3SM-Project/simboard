@@ -48,6 +48,7 @@ Use `Button size="sm"` in toolbars and tables. Override primitive classes with `
 
 - Detail pages start with an outline back button, the `h1`, and right-aligned page actions. See `features/catalog/CaseDetailsPage.tsx`.
 - Group page content in bordered sections or `Card`s, each with an `h2`.
+- A detail page may lead with one media `Card` directly under the header, before its metadata. It names the source of the media, offers a few alternatives as `Tabs`, links to the full section further down the page, and renders nothing when there is no media. See `features/diagnostics/components/CaseQuickLook.tsx`.
 - Wrap toolbars and action groups, and stack header rows below `md`.
 
 ## Tables
