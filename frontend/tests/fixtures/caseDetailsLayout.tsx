@@ -2121,7 +2121,7 @@ async function checkCasesFilters() {
       <MemoryRouter
         initialEntries={[
           '/cases?source=bookmark&search=ensemble&sortBy=name&sortOrder=asc&page=3&pageSize=10',
-          '/cases?page=2',
+          '/cases?source=current&page=2',
         ]}
       >
         <CasesPage />
@@ -2192,10 +2192,9 @@ async function checkCasesFilters() {
   await waitFor(() =>
     document.getElementById('filter-url')?.textContent?.includes('caseGroup=v3.HR'),
   );
-  check(
-    !document.getElementById('filter-url')!.textContent!.includes('page='),
-    'Filter changes reset pagination',
-  );
+  const filteredUrl = new URLSearchParams(document.getElementById('filter-url')!.textContent!);
+  check(!filteredUrl.has('page'), 'Filter changes reset pagination');
+  check(filteredUrl.get('source') === 'current', 'Filter changes keep unrelated query parameters');
   check(
     more.getAttribute('aria-expanded') === 'false',
     'Case Group does not expand advanced filters',
@@ -2209,6 +2208,7 @@ async function checkCasesFilters() {
     };
     document.querySelector<HTMLButtonElement>('[aria-label="Copy search link"]')!.click();
     await waitFor(() => copied.includes('caseGroup=v3.HR'));
+    check(!new URL(copied).searchParams.has('source'), 'Copied links include only search state');
   } finally {
     navigator.clipboard.writeText = originalWriteText;
   }
@@ -2218,7 +2218,7 @@ async function checkCasesFilters() {
     (element) => element.textContent === 'Clear all',
   )!;
   clear.click();
-  await waitFor(() => document.getElementById('filter-url')?.textContent === '');
+  await waitFor(() => document.getElementById('filter-url')?.textContent === '?source=current');
   check(filters[0].textContent?.includes('All case groups'), 'Clear all resets Case Group');
   check(more.getAttribute('aria-expanded') === 'false', 'Clear all collapses advanced filters');
 
@@ -2240,7 +2240,7 @@ async function checkCasesFilters() {
     document
       .querySelector('th[aria-sort="descending"]')
       ?.textContent?.includes('Latest completed run') &&
-      document.getElementById('filter-url')?.textContent === '',
+      document.getElementById('filter-url')?.textContent === '?source=current',
     'Forward restores the cleared URL, default sort, and pagination',
   );
 }
