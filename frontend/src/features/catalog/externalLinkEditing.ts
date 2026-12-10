@@ -1,18 +1,10 @@
+import type { ResourceRowFieldErrors } from '@/features/catalog/resourceEditing';
 import type {
   ExternalLinkIn,
   ExternalLinkKind,
   ExternalLinkOut,
   ExternalLinkOwnerType,
 } from '@/types';
-
-export type EditableResourceField = 'kind' | 'label' | 'value';
-
-export type ResourceRowFieldErrors = Partial<Record<EditableResourceField, string>>;
-
-export type ValidationDetail = {
-  loc: Array<string | number>;
-  msg: string;
-};
 
 export type EditableLinkRow = {
   kind: ExternalLinkKind;
@@ -57,82 +49,8 @@ export const normalizeLinkRows = (rows: EditableLinkRow[]): ExternalLinkIn[] =>
     label: normalizeOptionalText(row.label),
   }));
 
-export const createEmptyRowErrors = (count: number): ResourceRowFieldErrors[] =>
-  Array.from({ length: count }, () => ({}));
-
-export const getClientLinkRowErrors = (
-  linkRows: EditableLinkRow[],
-): ResourceRowFieldErrors[] =>
+export const getClientLinkRowErrors = (linkRows: EditableLinkRow[]): ResourceRowFieldErrors[] =>
   linkRows.map((row) => (row.value.trim().length === 0 ? { value: 'Link URL is required.' } : {}));
-
-const normalizeValidationLoc = (loc: Array<string | number>): Array<string | number> =>
-  loc[0] === 'body' ? loc.slice(1) : loc;
-
-const toEditableField = (field: string): EditableResourceField | null => {
-  if (field === 'url' || field === 'uri') {
-    return 'value';
-  }
-
-  if (field === 'kind' || field === 'label') {
-    return field;
-  }
-
-  return null;
-};
-
-const toValidationPathLabel = (loc: Array<string | number>): string => {
-  const normalizedLoc = normalizeValidationLoc(loc);
-  if (normalizedLoc.length === 0) {
-    return 'Validation error';
-  }
-
-  return normalizedLoc
-    .map((segment) => (typeof segment === 'number' ? `${segment + 1}` : segment))
-    .join(' > ');
-};
-
-export const mapLinkSaveValidationErrors = (
-  validationDetails: ValidationDetail[],
-  linkCount: number,
-) => {
-  const rowErrors = createEmptyRowErrors(linkCount);
-  const unmappedMessages: string[] = [];
-  let hasMappedLinkValueError = false;
-
-  for (const detail of validationDetails) {
-    const loc = normalizeValidationLoc(detail.loc);
-    const [resourceName, rowIndex, fieldName] = loc;
-
-    if (
-      resourceName === 'links' &&
-      typeof rowIndex === 'number' &&
-      rowIndex >= 0 &&
-      rowIndex < linkCount &&
-      typeof fieldName === 'string'
-    ) {
-      const field = toEditableField(fieldName);
-      if (field) {
-        rowErrors[rowIndex] = {
-          ...rowErrors[rowIndex],
-          [field]: detail.msg,
-        };
-        hasMappedLinkValueError ||= field === 'value';
-        continue;
-      }
-    }
-
-    unmappedMessages.push(`${toValidationPathLabel(detail.loc)}: ${detail.msg}`);
-  }
-
-  return {
-    rowErrors,
-    unmappedMessages,
-    hasMappedLinkValueError,
-  };
-};
-
-export const hasAnyResourceRowErrors = (rowErrors: ResourceRowFieldErrors[]): boolean =>
-  rowErrors.some((row) => Object.keys(row).length > 0);
 
 export const areResourceListsEqual = (left: unknown, right: unknown): boolean =>
   JSON.stringify(left) === JSON.stringify(right);

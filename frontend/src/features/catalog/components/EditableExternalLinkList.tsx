@@ -13,8 +13,8 @@ import {
 import {
   type EditableLinkRow,
   EXTERNAL_LINK_KIND_OPTIONS,
-  type ResourceRowFieldErrors,
 } from '@/features/catalog/externalLinkEditing';
+import type { ResourceRowFieldErrors } from '@/features/catalog/resourceEditing';
 import { cn } from '@/lib/utils';
 import type { ExternalLinkKind } from '@/types';
 

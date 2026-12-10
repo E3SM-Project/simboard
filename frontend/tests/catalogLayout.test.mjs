@@ -32,6 +32,86 @@ after(async () => {
   if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
 });
 
+test('catalog save errors preserve response text, structured details, and fallback messages', async () => {
+  const { getDetailSaveError } = await server.ssrLoadModule(
+    '/src/features/catalog/detailSaveErrors.ts',
+  );
+  const response = (detail) => ({ isAxiosError: true, response: { data: { detail } } });
+
+  assert.deepEqual(getDetailSaveError(response('Permission denied'), 'case'), {
+    message: 'Permission denied',
+    validationDetails: [],
+  });
+  const detail = [
+    null,
+    { msg: '', loc: ['body'] },
+    { msg: 12 },
+    { msg: 'Invalid URL', loc: ['body', null, 'links', 0, false, 'url'] },
+    { msg: 'Invalid fields', loc: 'body' },
+  ];
+  for (const entity of ['case', 'execution']) {
+    assert.deepEqual(getDetailSaveError(response(detail), entity), {
+      message: `One or more fields need attention before this ${entity} can be saved.`,
+      validationDetails: [
+        { msg: 'Invalid URL', loc: ['body', 'links', 0, 'url'] },
+        { msg: 'Invalid fields', loc: [] },
+      ],
+    });
+  }
+  assert.deepEqual(getDetailSaveError(new Error('Network unavailable'), 'execution'), {
+    message: 'Network unavailable',
+    validationDetails: [],
+  });
+  assert.deepEqual(getDetailSaveError(response(detail.slice(0, 3)), 'case'), {
+    message: 'Failed to update case.',
+    validationDetails: [],
+  });
+});
+
+test('catalog resource validation maps fields and preserves summary order and precedence', async () => {
+  const {
+    hasAnyResourceRowErrors,
+    mapExecutionResourceValidationErrors,
+    mapResourceValidationErrors,
+    mergeRowFieldErrors,
+  } = await server.ssrLoadModule('/src/features/catalog/resourceEditing.ts');
+  const details = [
+    { loc: ['body', 'artifacts', 2, 'uri'], msg: 'Invalid artifact row' },
+    { loc: ['body', 'artifacts', 0, 'uri'], msg: 'Invalid path' },
+    { loc: ['links', 0, 'url'], msg: 'Invalid URL' },
+    { loc: ['body', 'links', 0, 'kind'], msg: 'Invalid kind' },
+    { loc: ['body', 'links', 1, 'label'], msg: 'Invalid label row' },
+    { loc: ['body'], msg: 'Invalid request' },
+  ];
+
+  assert.deepEqual(mapExecutionResourceValidationErrors(details, 1, 1), {
+    rowErrors: {
+      artifacts: [{ value: 'Invalid path' }],
+      links: [{ value: 'Invalid URL', kind: 'Invalid kind' }],
+    },
+    unmappedMessages: [
+      'links > 2 > label: Invalid label row',
+      'artifacts > 3 > uri: Invalid artifact row',
+      'Validation error: Invalid request',
+    ],
+    hasMappedLinkValueError: true,
+  });
+
+  const { rowErrors, unmappedMessages } = mapResourceValidationErrors(details, 'links', 2);
+  assert.deepEqual(rowErrors, [
+    { value: 'Invalid URL', kind: 'Invalid kind' },
+    { label: 'Invalid label row' },
+  ]);
+  assert.deepEqual(unmappedMessages, [
+    'artifacts > 3 > uri: Invalid artifact row',
+    'artifacts > 1 > uri: Invalid path',
+    'Validation error: Invalid request',
+  ]);
+  assert.deepEqual(mergeRowFieldErrors({ value: 'URL required' }, rowErrors[0]), rowErrors[0]);
+  assert.equal(hasAnyResourceRowErrors(rowErrors), true);
+  assert.equal(hasAnyResourceRowErrors([{}]), false);
+});
+
 test('execution discovery distinguishes known metadata without inferring changes from hashes', async () => {
   const {
     getExecutionDiscoveryContext,

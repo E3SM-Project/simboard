@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 import { api } from '../../src/api/api';
 import { AuthContext } from '../../src/auth/context';
@@ -159,10 +159,25 @@ function check(condition: unknown, message: string) {
   if (!condition) throw new Error(message);
 }
 
-function LocationProbe() {
+function LocationProbe({ withHistory = false }: { withHistory?: boolean }) {
   const location = useLocation();
+  const navigate = useNavigate();
 
-  return <output id="filter-url">{location.search}</output>;
+  return (
+    <>
+      <output id="filter-url">{location.search}</output>
+      {withHistory && (
+        <>
+          <button id="filter-back" onClick={() => void navigate(-1)}>
+            History back
+          </button>
+          <button id="filter-forward" onClick={() => void navigate(1)}>
+            History forward
+          </button>
+        </>
+      )}
+    </>
+  );
 }
 
 async function waitFor(checkReady: () => unknown, message = 'rendered case details') {
@@ -2103,9 +2118,14 @@ async function checkCasesFilters() {
   });
   root.render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/cases?page=2']}>
+      <MemoryRouter
+        initialEntries={[
+          '/cases?source=bookmark&search=ensemble&sortBy=name&sortOrder=asc&page=3&pageSize=10',
+          '/cases?source=current&page=2',
+        ]}
+      >
         <CasesPage />
-        <LocationProbe />
+        <LocationProbe withHistory />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -2172,10 +2192,9 @@ async function checkCasesFilters() {
   await waitFor(() =>
     document.getElementById('filter-url')?.textContent?.includes('caseGroup=v3.HR'),
   );
-  check(
-    !document.getElementById('filter-url')!.textContent!.includes('page='),
-    'Filter changes reset pagination',
-  );
+  const filteredUrl = new URLSearchParams(document.getElementById('filter-url')!.textContent!);
+  check(!filteredUrl.has('page'), 'Filter changes reset pagination');
+  check(filteredUrl.get('source') === 'current', 'Filter changes keep unrelated query parameters');
   check(
     more.getAttribute('aria-expanded') === 'false',
     'Case Group does not expand advanced filters',
@@ -2189,6 +2208,7 @@ async function checkCasesFilters() {
     };
     document.querySelector<HTMLButtonElement>('[aria-label="Copy search link"]')!.click();
     await waitFor(() => copied.includes('caseGroup=v3.HR'));
+    check(!new URL(copied).searchParams.has('source'), 'Copied links include only search state');
   } finally {
     navigator.clipboard.writeText = originalWriteText;
   }
@@ -2198,9 +2218,31 @@ async function checkCasesFilters() {
     (element) => element.textContent === 'Clear all',
   )!;
   clear.click();
-  await waitFor(() => document.getElementById('filter-url')?.textContent === '');
+  await waitFor(() => document.getElementById('filter-url')?.textContent === '?source=current');
   check(filters[0].textContent?.includes('All case groups'), 'Clear all resets Case Group');
   check(more.getAttribute('aria-expanded') === 'false', 'Clear all collapses advanced filters');
+
+  document.querySelector<HTMLButtonElement>('#filter-back')!.click();
+  await waitFor(
+    () => search.value === 'ensemble' && document.body.textContent?.includes('Page 3 of 10'),
+  );
+  check(
+    document.querySelector('th[aria-sort="ascending"]')?.textContent?.includes('Case Name'),
+    'Back restores the bookmarked sort',
+  );
+  check(
+    document.getElementById('filter-url')?.textContent?.includes('source=bookmark'),
+    'Restoring search preserves unrelated query parameters',
+  );
+  document.querySelector<HTMLButtonElement>('#filter-forward')!.click();
+  await waitFor(() => search.value === '' && document.body.textContent?.includes('Page 1 of 4'));
+  check(
+    document
+      .querySelector('th[aria-sort="descending"]')
+      ?.textContent?.includes('Latest completed run') &&
+      document.getElementById('filter-url')?.textContent === '?source=current',
+    'Forward restores the cleared URL, default sort, and pagination',
+  );
 }
 
 async function checkSectionLoading() {
