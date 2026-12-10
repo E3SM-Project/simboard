@@ -247,7 +247,7 @@ class TestCreateExecution:
 
         invalid_payloads = [
             payload,
-            *({**payload, "caseHash": value} for value in (None, "", " \t")),
+            *({**payload, "caseHash": value} for value in (None, "", " \t", "a" * 65)),
         ]
         for invalid_payload in invalid_payloads:
             res = client.post(f"{API_BASE}/executions", json=invalid_payload)

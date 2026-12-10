@@ -20,7 +20,8 @@ from app.features.catalog.schemas.execution import ExecutionCreate
 from app.features.catalog.schemas.resources import ArtifactCreate
 from app.features.ingestion.parsers.parser import (
     ArchiveValidationError,
-    _parse_execution_for_ingestion,
+    _locate_metadata_files,
+    _parse_all_files,
     main_parser,
 )
 from app.features.ingestion.parsers.types import ParsedExecution
@@ -216,7 +217,7 @@ def ingest_archive(
 
 def validate_execution_directory(execution_dir: str) -> None:
     """Parse and validate ingestion metadata without database access or writes."""
-    parsed = _parse_execution_for_ingestion(execution_dir)
+    parsed = _parse_all_files(execution_dir, _locate_metadata_files(execution_dir))
     errors = [
         {
             "execution_dir": execution_dir,
@@ -225,7 +226,7 @@ def validate_execution_directory(execution_dir: str) -> None:
             "message": f"{field_name} is required for ingestion.",
         }
         # HPC username may come from the submission request instead of metadata.
-        for field_name in ("case_name", "machine")
+        for field_name in ("case_name", "machine", "case_hash")
         if not (getattr(parsed, field_name) or "").strip()
     ]
     if errors:

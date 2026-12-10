@@ -264,7 +264,19 @@ def _process_execution_dir(
     exec_dir: str, *, strict_validation: bool
 ) -> tuple[ParsedExecution | None, list[dict[str, str]], int]:
     try:
-        return _parse_execution_for_ingestion(exec_dir), [], 0
+        parsed = _parse_all_files(exec_dir, _locate_metadata_files(exec_dir))
+        if not (parsed.case_hash or "").strip():
+            raise ArchiveValidationError(
+                [
+                    {
+                        "code": "missing_required_value",
+                        "execution_dir": exec_dir,
+                        "field": "case_hash",
+                        "message": "CASE_HASH from env_case.xml is required for ingestion.",
+                    }
+                ]
+            )
+        return parsed, [], 0
     except IncompleteArchiveError as exc:
         if strict_validation:
             return None, exc.errors, 0
@@ -287,23 +299,6 @@ def _process_execution_dir(
 
         logger.warning("Skipping incomplete run in '%s': %s", exec_dir, exc)
         return None, [_build_file_not_found_validation_error(exec_dir, exc)], 1
-
-
-def _parse_execution_for_ingestion(exec_dir: str) -> ParsedExecution:
-    parsed = _parse_all_files(exec_dir, _locate_metadata_files(exec_dir))
-    if not (parsed.case_hash or "").strip():
-        raise ArchiveValidationError(
-            [
-                {
-                    "code": "missing_required_value",
-                    "execution_dir": exec_dir,
-                    "field": "case_hash",
-                    "message": "CASE_HASH from env_case.xml is required for ingestion.",
-                }
-            ]
-        )
-
-    return parsed
 
 
 def _extract_archive(archive_path: str, output_dir: str) -> None:
