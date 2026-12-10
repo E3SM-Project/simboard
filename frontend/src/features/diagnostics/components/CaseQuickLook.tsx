@@ -18,7 +18,7 @@ import {
   selectedHighlight,
 } from '@/features/diagnostics/highlightsState';
 
-/** A few headline plots from one of the case's E3SM Diags runs, shown first. */
+/** A few headline plots from one of the case's E3SM Diags runs. */
 export const CaseQuickLook = ({ caseId }: { caseId: string }) => {
   const query = useQuery({
     queryKey: ['diagnostics', 'case-highlights', caseId],
@@ -32,9 +32,6 @@ export const CaseQuickLook = ({ caseId }: { caseId: string }) => {
   const plots = data?.plots ?? [];
   const plot = selectedHighlight(plots, selectedKey);
   const unread = query.isError || (!!data?.error && data.error !== 'url_not_allowed');
-
-  // A case with nothing to lead with keeps its page as it was.
-  if (query.isSuccess && !plot && !unread) return null;
 
   return (
     <Card data-case-quick-look>
@@ -71,7 +68,18 @@ export const CaseQuickLook = ({ caseId }: { caseId: string }) => {
         </div>
 
         {query.isLoading ? (
-          <LoadingState kind="section" label="Reading the diagnostics archive…" />
+          // About the height of the plots, so the sections below do not jump.
+          <LoadingState
+            kind="section"
+            className="min-h-80"
+            label="Reading the diagnostics archive…"
+          />
+        ) : null}
+
+        {query.isSuccess && !plot && !unread ? (
+          <p className="text-sm text-muted-foreground" data-quick-look-empty>
+            This case has no E3SM Diags plots to show here.
+          </p>
         ) : null}
 
         {unread && !plot ? (

@@ -859,10 +859,6 @@ export const CaseDetailsPage = ({
         </div>
       </div>
 
-      {renderQuickLook && caseRecord.links.some((link) => link.kind === 'diagnostic')
-        ? renderQuickLook({ caseId: caseRecord.id })
-        : null}
-
       <div>
         <Card className="border-border bg-muted-subtle/40 shadow-sm" data-case-metadata>
           <CardContent className="space-y-4 p-4">
@@ -996,6 +992,10 @@ export const CaseDetailsPage = ({
           </CardContent>
         </Card>
       </div>
+
+      {renderQuickLook && caseRecord.links.some((link) => link.kind === 'diagnostic')
+        ? renderQuickLook({ caseId: caseRecord.id })
+        : null}
 
       <section>
         <Card className="border-border shadow-sm">
