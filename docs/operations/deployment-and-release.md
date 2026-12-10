@@ -38,7 +38,7 @@ SimBoard uses **GitHub Actions** to automatically build and publish container im
 - **Harbor Registry:** <https://registry.nersc.gov/harbor/projects>
 - **Rancher Dashboard:** <https://rancher2.spin.nersc.gov/dashboard/home>
 - **GitHub Actions:** <https://github.com/E3SM-Project/simboard/actions>
-- **NERSC Spin Ingestion Operations Runbook (Rancher UI):** [docs/operations/nersc-spin-runbook.md](nersc-spin-runbook.md)
+- **NERSC Spin runbook:** [Helm and Rancher-managed dev](nersc-spin-runbook.md)
 
 ## Environment Architecture
 
@@ -249,25 +249,11 @@ Check the [Actions tab](https://github.com/E3SM-Project/simboard/actions) and co
 
 ### Step 4: Deploy to Production
 
-Update the image tags in the [Rancher UI](https://rancher2.spin.nersc.gov/dashboard/home):
-
-1. Navigate to **Workloads → Deployments** in the prod namespace
-2. Click the target deployment → **⋮ → Edit Config**
-3. Update the **Image** field to the new versioned image, e.g.:
-   - Backend: `registry.nersc.gov/e3sm/simboard/backend:X.Y.Z`
-   - Frontend: `registry.nersc.gov/e3sm/simboard/frontend:X.Y.Z`
-4. Set **Pull Policy** to `IfNotPresent`
-5. Click **Save** — Rancher will roll out the new version
-
-For backend releases, migrations run automatically in a backend initContainer during rollout. See [Database Migrations](#database-migrations).
+Pin the released backend and frontend image tags in the production values and follow the [Spin Helm deployment workflow](nersc-spin-runbook.md#helm-deployment). Do not edit Helm-managed workloads in Rancher. For backend releases, see [Database Migrations](#database-migrations).
 
 ### Step 5: Verify Production
 
-1. In Rancher, check that pods are **Running** under **Workloads → Pods** in the prod namespace
-2. Review pod logs via the **⋮ → View Logs** action in Rancher
-3. Test endpoints:
-   - `https://simboard-api.e3sm.org/api/v1/health`
-   - `https://simboard.e3sm.org/health`
+Follow the runbook's [release verification](nersc-spin-runbook.md#verify-the-release), including the migration logs, readiness, and both public HTTPS health endpoints.
 
 ## Database Migrations
 
@@ -327,31 +313,20 @@ Production-safe recommendation: apply both controls (serialized rollout strategy
 
 ### Rollback Caveat
 
-Rolling back the backend container image does not roll back database schema automatically. Use backward-compatible migrations (expand/contract pattern), and use a separate, explicit rollback migration only when needed.
+Rolling back an image does not roll back the schema. The older backend image must recognize the database's current Alembic revision, even if the schema is otherwise backward-compatible. Follow the runbook's [recovery checks](nersc-spin-runbook.md#recover-a-failed-rollout) before reverting the backend.
 
 ## Rollback Procedure
 
 Version-tagged images are **immutable** — once published, a version tag (for example, `:X.Y.Z`) always refers to the same image. This makes rollbacks safe and predictable.
 
-### Rolling Back via Rancher
+### Production rollback
 
-1. Open the [Rancher UI](https://rancher2.spin.nersc.gov/dashboard/home)
-2. Navigate to **Workloads → Deployments** in the prod namespace
-3. Click the deployment to roll back → **⋮ → Edit Config**
-4. Change the **Image** tag to the previous known-good version, e.g.:
-   - `registry.nersc.gov/e3sm/simboard/backend:X.Y.Z`
-   - `registry.nersc.gov/e3sm/simboard/frontend:X.Y.Z`
-5. Click **Save** to trigger the rollout
-
-Alternatively, use the built-in Rancher rollback:
-
-1. Navigate to the deployment → **⋮ → Rollback**
-2. Select the previous revision and confirm
+Follow [Helm recovery](nersc-spin-runbook.md#recover-a-failed-rollout) for the production release. For a single-component rollback, pin just that component to its previous known-good image and use the Helm upgrade workflow.
 
 ### Key Rollback Principles
 
-- **Version tags are immutable:** A published `:X.Y.Z` tag always points to the same image digest. You can safely redeploy any previously released version.
-- **Components are independent:** Rolling back the frontend does not require rolling back the backend, and vice versa.
+- **Version tags are immutable:** A published `:X.Y.Z` tag identifies the image you intend to restore; verify database compatibility before rolling back the backend.
+- **Check the revision:** A Helm rollback restores the entire release, not just one image.
 - **`:dev` is unaffected:** Release rollbacks have no impact on the dev environment.
 - **Use commit-based tags for precision:** If you need to deploy a specific build, use the `:sha-<short>` tag from the GitHub Actions build log.
 

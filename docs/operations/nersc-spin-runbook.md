@@ -2,43 +2,86 @@
 
 Audience: operators deploying SimBoard on NERSC Spin.
 
-This runbook defines the NERSC Spin workload baseline and backend rollout flow using an initContainer for automatic Alembic migrations.
-This runbook uses the Rancher UI as the primary deployment workflow.
+Use the [Helm workflow](#helm-deployment) for a new Spin installation, starting with production in [#304](https://github.com/E3SM-Project/simboard/issues/304). The existing `simboard` dev namespace remains [Rancher-managed](#rancher-ui-configs). To test a fresh dev install without touching it, use the [Spin Helm rehearsal](spin-helm-rehearsal.md). Do not apply the `*.export.yaml` reference files in `deploy/spin/dev/`.
 
-## Rancher UI Configs
+## Helm deployment
 
-This document is the source of truth for Spin workload settings managed in Rancher UI.
-If a setting is not listed, leave it at Rancher defaults unless it affects
-security context, networking, storage, secrets, or image pull behavior.
-`deploy/spin/` contains the Helm chart under validation for #412. Rancher remains the deployment workflow for the existing dev instance until cutover. Do not apply the `*.export.yaml` reference files in `deploy/spin/dev/`.
+The examples target production. For a new dev namespace, use the same workflow with its own kubeconfig, values, storage, Secrets, and hostnames. Do not use it to adopt the existing Rancher dev workloads.
 
-To test Helm without changing the running dev deployment, follow the [Spin Helm rehearsal](spin-helm-rehearsal.md).
+### Prepare the target
+
+1. In Rancher, choose the target cluster and project. Create the namespace and a Postgres PVC, or verify the approved claim already exists. If the claim contains data, verify a restorable backup before the first Helm install. Create the [required Secrets](#prerequisites-create-first) in that namespace; keep credentials out of Git and Helm values. Provision DNS and TLS for public production access. Helm creates workloads, Services, and Ingress, not the namespace, PVC, or Secrets.
+2. Check out a pinned Git revision containing the chart. The production commands require `deploy/spin/prod/values.yaml`, to be added in #304. Pin the release image tags, use a frontend built for the production API, and set the hosts, Spin Ingress alias (`lb.<namespace>.production.svc.spin.nersc.org`), PVC, and Secret references. Keep `cronJobs.suspend: true` for the first install.
+3. Download the production cluster kubeconfig from Rancher to `$HOME/.kube/production.yaml`. Store `spin.runAsUser` (your authorized numeric NERSC UID) and `rancherUserId` (not an API token) in a private `$HOME/spin-operator.values.yaml`. Set `SPIN_PROD_NAMESPACE` to the approved production namespace. From the repo root in Bash:
+
+   ```bash
+   chart=deploy/spin
+   release=simboard
+   namespace="${SPIN_PROD_NAMESPACE:?Set the production namespace}"
+   kubeconfig="$HOME/.kube/production.yaml"
+   chmod 600 "$kubeconfig"
+   kubectl --kubeconfig "$kubeconfig" config current-context
+   kubectl --kubeconfig "$kubeconfig" config view --minify -o jsonpath='{.clusters[0].cluster.server}{"\n"}'
+   target=(--kubeconfig "$kubeconfig" -n "$namespace")
+   values=(-f "$chart/prod/values.yaml" -f "$HOME/spin-operator.values.yaml")
+   helm list "${target[@]}" --all
+   kubectl "${target[@]}" get deployment,service,cronjob,ingress
+   ```
+
+   Verify the context and server against the production cluster in Rancher. Stop if the connection fails or a fresh install would replace existing SimBoard resources. Confirm both backend database URLs point to the intended databases, not dev. The migrate init container runs as soon as the backend starts.
+
+### Install or upgrade
+
+Run the preview before either operation. Verify the target namespace, image tags, hostnames, Secret references, and PVC. The render must not create a PVC or Secret. For the first install, all ingestion CronJobs must be suspended.
+
+```bash
+rendered=$(mktemp)
+helm lint "$chart" "${values[@]}" &&
+  helm template "$release" "$chart" "${target[@]}" "${values[@]}" >| "$rendered" &&
+  kubectl "${target[@]}" apply --dry-run=server -f "$rendered"
+```
+
+If the preview passes, choose one:
+
+- **Fresh install:** `helm install "$release" "$chart" "${target[@]}" "${values[@]}" --wait`
+- **Existing Helm release:** Update the values, verify a restorable backup before a schema-changing upgrade, and run `helm upgrade "$release" "$chart" "${target[@]}" "${values[@]}" --wait`. Plan for possible downtime during backend or PostgreSQL rollouts.
+
+### Verify the release
+
+Helm reporting `deployed` is not enough. Check that the backend completes its rollout and that the `migrate` init container succeeds:
+
+```bash
+kubectl "${target[@]}" rollout status deployment/backend --timeout=5m
+kubectl "${target[@]}" logs deployment/backend -c migrate
+kubectl "${target[@]}" rollout status deployment/frontend --timeout=5m
+kubectl "${target[@]}" get pvc,cronjob
+```
+
+After each production rollout, verify `https://simboard.e3sm.org/health` and `https://simboard-api.e3sm.org/api/v1/health`. Confirm the frontend calls the production API, the correct PVC is bound, and existing data is readable after upgrades.
+
+Before opening production to users or enabling writes from ingestion, configure periodic Postgres backups and verify a restore to a separate database.
+
+Provision job credentials using steps 1–3 of [ingestion setup](#setup-procedure-new-ingestion-script) and the [diagnostics Secret setup](#setup-procedure). Skip the optional ingestion POST and the Rancher job creation steps. Set `DRY_RUN=true` in all three job Secrets and keep the CronJobs suspended. Run and review one dry-run Job at a time, changing `job` for each CronJob:
+
+```bash
+job=nersc-staging-ingestor
+kubectl "${target[@]}" create job "${job}-dry-run" --from="cronjob/$job"
+kubectl "${target[@]}" logs -f "job/${job}-dry-run"
+```
+
+After the dry runs pass, set `DRY_RUN=false` and configure `SIMBOARD_JOB_ID` in each Secret, plus `SIMBOARD_JOB_SCAN_MODE=diagnostics` for the scanner. Set `cronJobs.suspend: false`, run a Helm upgrade, and verify scheduled Jobs, health reports, and diagnostic links under #304.
+
+### Recover a failed rollout
+
+Inspect `migrate` and backend logs first. Fix configuration or connectivity and retry without deleting the PVC or Secrets. If a first install failed and the release already exists, retry with `helm upgrade`; there is no prior revision to roll back to.
+
+For a failed upgrade, use `helm history "$release" "${target[@]}"` to select a known-good revision. Its backend image must include the database's current Alembic revision; a compatible schema alone is not enough because the init container runs Alembic on startup. If it does not, resolve the database state with a reviewed recovery plan before rolling back. Helm rollback does not undo migrations.
+
+Confirm the previous CronJob settings are safe to restore. Set `revision` to the selected number, run `helm rollback "$release" "$revision" "${target[@]}" --wait`, and repeat verification.
 
 ## Prerequisites (Create First)
 
-From the repository root, run a dry run and review the results before applying:
-
-```bash
-make ingest-dry-run machine=perlmutter env=dev scan_mode=archive env_file=/path/to/protected.env
-make ingest-apply machine=perlmutter env=dev scan_mode=archive env_file=/path/to/protected.env
-```
-
-These targets load `sites/configs/perlmutter.config` and run `app.scripts.ingestion.nersc_archive_ingestor` directly. They require `scan_mode=archive` or `scan_mode=staging` and use NERSC filesystem paths:
-
-- `/global/cfs/cdirs/e3sm/performance_archive`
-- `/global/cfs/cdirs/e3sm/OLD_PERF`
-
-For runs inside Spin, set:
-
-```bash
-export PERF_ARCHIVE_ROOT=/performance_archive
-export OLD_PERF_ARCHIVE_ROOT=/OLD_PERF
-export PERF_SOURCE_ROOT=/global/cfs/cdirs/e3sm/performance_archive
-export OLD_PERF_SOURCE_ROOT=/global/cfs/cdirs/e3sm/OLD_PERF
-```
-
-Create these resources before configuring workloads in Rancher.
-Create `nersc-staging-ingestor-env` and `nersc-archive-ingestor-env` later in **Workload 3 setup**, after generating the ingestion service-account token.
+Provision these Secrets in the target namespace before deploying the workloads that use them. Create the ingestion Secrets after provisioning their service-account credentials.
 
 | Secret                 | Type                | Required | Example/Allowed Value       | Used By                                           |
 | ---------------------- | ------------------- | -------- | --------------------------- | ------------------------------------------------- |
@@ -82,6 +125,12 @@ Environment variable keys:
 | `POSTGRES_SERVER`   | Yes      | `db`                              | `db`    |
 | `PGDATA`            | Yes      | `/var/lib/postgresql/data/pgdata` | `db`    |
 | `PGTZ`              | Yes      | timezone string                   | `db`    |
+
+## Rancher UI Configs
+
+The manual workload settings and [Deploy Order](#deploy-order) below apply to the existing Rancher-managed dev release only. Operators of Helm releases can use these sections to look up ingestion settings, but should not create or edit chart-managed workloads in Rancher.
+
+For host-side archive ingestion on Perlmutter, use `make ingest-dry-run machine=perlmutter env=dev scan_mode=archive env_file=/path/to/protected.env`. Review the results before running `make ingest-apply` with the same arguments. These commands use the Perlmutter site config and host filesystem paths; they are not Helm installation steps.
 
 ## Workload Configurations
 
@@ -857,7 +906,9 @@ Ingress annotation if that backend limit changes.
 
 ## Deploy Order
 
-1. Open the [Rancher UI](https://rancher2.spin.nersc.gov/dashboard/home) and select the target namespace.
+For the existing Rancher-managed dev release only:
+
+1. Open the [Rancher UI](https://rancher2.spin.nersc.gov/dashboard/home) and select the existing dev namespace.
 2. Ensure DB service/deployment (`db`) are healthy in **Service Discovery → Services** and **Workloads → Deployments**.
 3. Update/redeploy backend deployment with the target backend image tag.
 4. Watch backend pod init container logs (`migrate`) in Rancher to confirm migration success.
@@ -872,6 +923,8 @@ Ingress annotation if that backend limit changes.
 9. Verify ingress routing under **Service Discovery → Ingresses** for `lb` and confirm both frontend and backend hosts resolve via HTTPS.
 
 ## Failure Handling
+
+Use [Helm recovery](#recover-a-failed-rollout) for Helm-managed releases. Redeploy through Rancher only for the existing Rancher-managed dev release.
 
 - If backend init container `migrate` fails, the backend pod will not become Ready.
 - Fix database connectivity or migration issues, then redeploy backend.
