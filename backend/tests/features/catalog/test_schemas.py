@@ -31,6 +31,7 @@ class TestExecutionCreateSchema:
     def test_rejects_whitespace_only_component_long_name(self, value):
         with pytest.raises(ValidationError) as exc:
             ExecutionCreate(
+                caseHash="test-case-hash",
                 caseId=uuid4(),
                 executionId="whitespace-compset",
                 compsetLongName=value,
@@ -68,6 +69,7 @@ class TestExecutionCreateSchema:
         payload = {
             "caseId": uuid4(),
             "executionId": "1081156.251218-200923",
+            "caseHash": "test-case-hash",
             "compsetLongName": "AQUAPLANET",
             "compsetAlias": "QPC4",
             "gridAlias": "f19_f19",
@@ -125,6 +127,7 @@ class TestExecutionCreateSchema:
     def test_rejects_invalid_compute_type(self):
         with pytest.raises(ValidationError):
             ExecutionCreate(
+                caseHash="test-case-hash",
                 caseId=uuid4(),
                 executionId="1081156.251218-200923",
                 compsetLongName="AQUAPLANET",
@@ -140,6 +143,7 @@ class TestExecutionCreateSchema:
     @pytest.mark.parametrize("value", ["2019-08-01", "2019-08-01T00:00:00Z"])
     def test_normalizes_supported_model_date_inputs(self, value: str):
         execution = ExecutionCreate(
+            caseHash="test-case-hash",
             caseId=uuid4(),
             executionId="1081156.251218-200923",
             compsetLongName="AQUAPLANET",
@@ -159,6 +163,7 @@ class TestExecutionCreateSchema:
     def test_rejects_non_midnight_model_datetime(self):
         with pytest.raises(ValidationError):
             ExecutionCreate(
+                caseHash="test-case-hash",
                 caseId=uuid4(),
                 executionId="1081156.251218-200923",
                 compsetLongName="AQUAPLANET",
@@ -553,6 +558,7 @@ class TestExecutionOutSchema:
 
     def test_grouped_artifacts_computed_field(self):
         execution_out = ExecutionOut(  # type: ignore[call-arg]
+            case_hash="test-case-hash",
             id=uuid4(),
             case_id=uuid4(),
             case_name="test_case",
@@ -622,6 +628,7 @@ class TestExecutionOutSchema:
 
     def test_grouped_links_computed_field(self):
         execution_out = ExecutionOut(  # type: ignore[call-arg]
+            case_hash="test-case-hash",
             id=uuid4(),
             case_id=uuid4(),
             case_name="test_case",
@@ -685,35 +692,24 @@ class TestExecutionOutSchema:
 
 
 class TestExecutionSummaryOutSchema:
-    def test_case_hash_schema_descriptions_reflect_grouping_semantics(self):
-        create_schema = ExecutionCreate.model_json_schema()
-        create_description = create_schema["properties"]["caseHash"]["description"]
-        assert (
-            "group related executions or sub-cases within a case" in create_description
-        )
-        assert "not top-level case identity" in create_description
-
-        summary_schema = ExecutionSummaryOut.model_json_schema()
-        summary_description = summary_schema["properties"]["caseHash"]["description"]
-        assert (
-            "group related executions or sub-cases within a case" in summary_description
-        )
-
-        simulation_out_schema = ExecutionOut.model_json_schema()
-        out_description = simulation_out_schema["properties"]["caseHash"]["description"]
-        assert "group related executions or sub-cases within a case" in out_description
-        assert "not top-level case identity" in out_description
+    @pytest.mark.parametrize(
+        "model", [ExecutionCreate, ExecutionSummaryOut, ExecutionOut]
+    )
+    def test_case_hash_schema_requires_a_string(self, model):
+        schema = model.model_json_schema()
+        assert "caseHash" in schema["required"]
+        assert schema["properties"]["caseHash"]["type"] == "string"
 
     def test_valid_summary_fields(self):
         summary = ExecutionSummaryOut(
             id=uuid4(),
             execution_id="1081156.251218-200923",
-            case_hash=None,
+            case_hash="test-case-hash",
             status="created",
             simulation_start_date=date(2023, 1, 1),
             simulation_end_date=None,
         )
-        assert summary.case_hash is None
+        assert summary.case_hash == "test-case-hash"
         assert summary.simulation_end_date is None
 
     def test_non_reference_with_changes(self):

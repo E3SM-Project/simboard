@@ -49,7 +49,6 @@ import {
   getCaseHashConfigurationDifferences,
   getExecutionDateWindow,
   groupExecutionSummaries,
-  MISSING_CASE_HASH_LABEL,
   sortCaseExecutions,
   sortCaseHashGroups,
 } from '@/features/catalog/caseUtils';
@@ -378,7 +377,7 @@ export const CaseDetailsPage = ({
     () => groupExecutionSummaries(caseRecord?.executions ?? []),
     [caseRecord?.executions],
   );
-  const hasMultipleCaseHashes = rawExecutionGroups.filter((group) => !group.isFallback).length > 1;
+  const hasMultipleCaseHashes = rawExecutionGroups.length > 1;
   const executionGroups = useMemo(
     () =>
       rawExecutionGroups.map((group) => ({
@@ -739,22 +738,16 @@ export const CaseDetailsPage = ({
     viewMode === 'grouped' ? filteredExecutionGroups.length : filteredExecutionCount;
   const totalExecutionCount =
     viewMode === 'grouped' ? executionGroups.length : caseRecord.executions.length;
-  const showingFallbackOnlyGroup =
-    viewMode === 'grouped' &&
-    filteredExecutionGroups.length === 1 &&
-    filteredExecutionGroups[0]?.isFallback === true;
   const statusSummary =
     viewMode === 'grouped'
-      ? showingFallbackOnlyGroup
-        ? `1 fallback group containing ${pluralize(filteredExecutionCount, 'execution')}`
-        : `Showing ${activeExecutionCount} of ${totalExecutionCount} groups containing ${pluralize(
-            filteredExecutionCount,
-            'execution',
-          )}`
+      ? `Showing ${activeExecutionCount} of ${totalExecutionCount} groups containing ${pluralize(
+          filteredExecutionCount,
+          'execution',
+        )}`
       : !showCaseHashContext
         ? `Showing ${activeExecutionCount} of ${totalExecutionCount} executions`
         : `Showing ${activeExecutionCount} of ${totalExecutionCount} executions from ${pluralize(
-            filteredExecutionGroups.filter((group) => !group.isFallback).length,
+            filteredExecutionGroups.length,
             'Case Hash group',
           )}`;
 
@@ -1377,11 +1370,9 @@ export const CaseDetailsPage = ({
                                           <div className="flex flex-wrap items-center gap-2">
                                             <span
                                               className="truncate font-mono text-xs font-semibold text-foreground sm:text-sm"
-                                              title={group.caseHash ?? MISSING_CASE_HASH_LABEL}
+                                              title={group.caseHash}
                                             >
-                                              {group.isFallback
-                                                ? MISSING_CASE_HASH_LABEL
-                                                : formatCaseHashLabel(group.caseHash, 22)}
+                                              {formatCaseHashLabel(group.caseHash, 22)}
                                             </span>
                                             {group.key === baselineGroup?.key ? (
                                               <Badge

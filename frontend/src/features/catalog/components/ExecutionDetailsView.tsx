@@ -936,10 +936,7 @@ export const ExecutionDetailsView = ({
                       </FieldRow>
                     )}
                     <FieldRow label="Case Hash">
-                      <ReadonlyInput
-                        value={execution.caseHash ?? undefined}
-                        className="font-mono"
-                      />
+                      <ReadonlyInput value={execution.caseHash} className="font-mono" />
                     </FieldRow>
                     <FieldRow label="Model Version">
                       <ReadonlyInput value={execution.gitTag ?? undefined} />

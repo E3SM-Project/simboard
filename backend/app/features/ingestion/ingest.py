@@ -226,7 +226,7 @@ def validate_execution_directory(execution_dir: str) -> None:
             "message": f"{field_name} is required for ingestion.",
         }
         # HPC username may come from the submission request instead of metadata.
-        for field_name in ("case_name", "machine")
+        for field_name in ("case_name", "machine", "case_hash")
         if not (getattr(parsed, field_name) or "").strip()
     ]
     if errors:
@@ -376,10 +376,7 @@ def _get_known_case_hash(
     if case.id not in persisted_case_hash_cache:
         known_hash = (
             db.query(Execution.case_hash)
-            .filter(
-                Execution.case_id == case.id,
-                Execution.case_hash.is_not(None),
-            )
+            .filter(Execution.case_id == case.id)
             .order_by(Execution.created_at.asc())
             .limit(1)
             .scalar()

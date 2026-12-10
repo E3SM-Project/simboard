@@ -174,7 +174,7 @@ def _parsed_executions_from_mapping(
                 source_code_path=metadata.get("source_code_path"),
                 run_script_path=metadata.get("run_script_path"),
                 postprocessing_script=metadata.get("postprocessing_script"),
-                case_hash=metadata.get("case_hash"),
+                case_hash=metadata.get("case_hash", "test-case-hash"),
             )
         )
 
@@ -909,6 +909,7 @@ class TestIngestArchive:
         case = _create_case(db, name="existing_case", machine=machine)
 
         existing_sim = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="1081175.251218-200935",
             compset_long_name="FHIST",
@@ -1037,6 +1038,7 @@ class TestIngestArchive:
         case = _create_case(db, name="existing_case", machine=machine)
 
         existing_sim = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="1081175.251218-200941",
             compset_long_name="FHIST",
@@ -1122,6 +1124,7 @@ class TestIngestArchive:
         case = _create_case(db, name="existing_case", machine=machine)
 
         existing_sim = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="1081176.251218-200936",
             compset_long_name="FHIST",
@@ -1705,6 +1708,7 @@ class TestCaseHashIngestion:
         case = _create_case(db, name="case1", machine=machine)
 
         execution = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="1081191.251218-200951",
             compset_long_name="FHIST",
@@ -1767,6 +1771,7 @@ class TestCaseHashIngestion:
         case = _create_case(db, name="case1", machine=machine)
 
         execution = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="1081191.251218-200951",
             compset_long_name="FHIST",
@@ -1829,6 +1834,7 @@ class TestCaseHashIngestion:
         case = _create_case(db, name="case1", machine=machine)
 
         execution = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="1081191.251218-200951",
             compset_long_name="FHIST",
@@ -1891,6 +1897,7 @@ class TestCaseHashIngestion:
         case = _create_case(db, name="case1", machine=machine)
 
         execution = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="1081192.251218-200952",
             compset_long_name="FHIST",
@@ -1963,6 +1970,7 @@ class TestCaseHashIngestion:
         case = _create_case(db, name="case1", machine=machine)
 
         execution = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="1081194.251218-200953",
             compset_long_name="FHIST",
@@ -2074,7 +2082,7 @@ class TestCaseHashIngestion:
         assert result.executions[0].case_hash == "new-hash"
 
     def test_same_case_name_groups_to_same_case(self, db: Session) -> None:
-        """Runs with the same case_name belong to the same Case without CASE_HASH."""
+        """Runs with the same case identity belong to the same Case."""
         self._create_machine(db, "test-machine")
 
         mock_executions = {

@@ -71,19 +71,19 @@ test('execution discovery distinguishes known metadata without inferring changes
     },
     'other',
   );
-  const missing = candidate('4', {}, null);
-  const discovery = getExecutionDiscoveryContext([first, second, missing]);
+  const sparse = candidate('4', {}, 'third');
+  const discovery = getExecutionDiscoveryContext([first, second, sparse]);
   assert.deepEqual(discovery.varyingFields, ['machineName', 'initializationType']);
   assert.match(
     getExecutionSummary(second, discovery).context,
     /Run: 2026-10-02 · Machine: Machine B · Initialization: hybrid · Hash: other/,
   );
-  assert.equal(getExecutionSummary(missing, discovery).context, 'Missing Case Hash');
+  assert.equal(getExecutionSummary(sparse, discovery).context, 'Hash: third');
   assert.doesNotMatch(getExecutionSummary(first, discovery).context, /COMMON|configuration/i);
   for (const query of ['run-3', 'Machine B', 'hybrid', '0001-01-01', 'other']) {
     assert.equal(matchesExecutionSearch(second, discovery, query), true);
   }
-  assert.equal(matchesExecutionSearch(missing, discovery, 'missing case hash'), true);
+  assert.equal(matchesExecutionSearch(sparse, discovery, 'third'), true);
   assert.equal(matchesExecutionSearch(first, uniform, 'same'), true);
   assert.equal(matchesExecutionSearch(first, uniform, 'COMMON'), true);
   assert.equal(matchesExecutionSearch(first, uniform, '2026-10-01'), true);
@@ -96,8 +96,8 @@ test('execution discovery distinguishes known metadata without inferring changes
     true,
   );
   assert.deepEqual(getExecutionDiscoveryContext([]).varyingFields, []);
-  assert.equal(hasCaseHashContext([missing.summary]), false);
-  assert.equal(hasCaseHashContext([first.summary, missing.summary]), true);
+  assert.equal(hasCaseHashContext([sparse.summary]), false);
+  assert.equal(hasCaseHashContext([first.summary, sparse.summary]), true);
 });
 
 test('case selection cap and display order preserve reference through edits', async () => {
@@ -147,12 +147,12 @@ test('execution durations and run dates handle year zero, missing dates, and ran
   );
 });
 
-test('hash-group differences compare known configuration values and merge missing-hash observations', async () => {
+test('hash-group differences compare known configuration values', async () => {
   const { getCaseHashConfigurationDifferences } = await server.ssrLoadModule(
     '/src/features/catalog/caseUtils.ts',
   );
-  const group = (caseHash, values, key = caseHash) => ({
-    key,
+  const group = (caseHash, values) => ({
+    key: caseHash,
     caseHash,
     executionIds: caseHash === 'a' ? ['1', '2', '3'] : ['4'],
     configuration: Object.fromEntries(
@@ -176,11 +176,11 @@ test('hash-group differences compare known configuration values and merge missin
     grid_long_name: 'grid_long_A',
     git_tag: 'v3',
   });
-  const unknown = group(
-    null,
-    { compset_alias: null, grid_alias: 'Unknown', git_tag: 'Unavailable' },
-    'missing:one',
-  );
+  const unknown = group('c', {
+    compset_alias: null,
+    grid_alias: 'Unknown',
+    git_tag: 'Unavailable',
+  });
   assert.equal(getCaseHashConfigurationDifferences([reference, identical, unknown], 'a').size, 0);
   const changed = group('b', {
     compset_alias: 'COMMON',
@@ -195,19 +195,9 @@ test('hash-group differences compare known configuration values and merge missin
     ['compset_long_name', 'grid_alias', 'grid_long_name', 'git_tag'],
   );
   assert.equal(differences.has('a'), false);
-  assert.equal(differences.has(null), false);
+  assert.equal(differences.has('c'), false);
   assert.equal(differences.get('b')[1].baselineHash, 'a');
   assert.equal(differences.get('b')[1].baselineValue, 'grid_A');
-  const fallback = getCaseHashConfigurationDifferences(
-    [
-      reference,
-      group(null, { grid_alias: 'grid_B' }, 'missing:one'),
-      group(null, { grid_alias: 'grid_C' }, 'missing:two'),
-    ],
-    'a',
-  );
-  assert.equal(fallback.get(null).length, 1);
-  assert.equal(fallback.get(null)[0].value, 'grid_B · grid_C');
   const within = group('a', { grid_alias: 'grid_A' });
   within.configuration.grid_alias.differences = [{ value: 'grid_B' }];
   const matchingObservations = group('b', { grid_alias: 'grid_B' });
@@ -235,29 +225,21 @@ test('discovery hash groups use execution count then full hash for deterministic
   const { sortCaseHashGroups } = await server.ssrLoadModule('/src/features/catalog/caseUtils.ts');
   const groups = [
     { caseHash: 'b', executions: ['1', '2'] },
-    { caseHash: null, executions: ['3', '4'] },
+    { caseHash: 'd', executions: ['3', '4'] },
     { caseHash: 'c', executions: ['5', '6', '7'] },
     { caseHash: 'a', executions: ['8', '9'] },
   ];
   assert.deepEqual(
     sortCaseHashGroups(groups).map((group) => group.caseHash),
-    ['c', 'a', 'b', null],
+    ['c', 'a', 'b', 'd'],
   );
   assert.deepEqual(
     sortCaseHashGroups([...groups].reverse()).map((group) => group.caseHash),
-    ['c', 'a', 'b', null],
+    ['c', 'a', 'b', 'd'],
   );
   assert.deepEqual(
     groups.map((group) => group.caseHash),
-    ['b', null, 'c', 'a'],
-  );
-  assert.equal(
-    sortCaseHashGroups([
-      { caseHash: null, executions: ['1', '2', '3'] },
-      { caseHash: 'a', executions: ['4'] },
-    ])[0].caseHash,
-    null,
-    'A larger fallback group sorts first rather than silently selecting another baseline',
+    ['b', 'd', 'c', 'a'],
   );
 });
 
@@ -355,12 +337,10 @@ test('configuration baseline uses most frequent known hash with deterministic ha
   const first = { key: 'z-key', caseHash: 'aaa', executionIds: ['1', '2'] };
   const tied = { key: 'a-key', caseHash: 'zzz', executionIds: ['3', '4'] };
   const larger = { key: 'b-key', caseHash: 'bbb', executionIds: ['5', '6', '7'] };
-  const missing = { key: 'missing', caseHash: null, executionIds: ['8', '9', '10', '11'] };
   assert.equal(getConfigurationBaseline([first, tied]), first);
   assert.equal(getConfigurationBaseline([tied, first]), first);
   assert.equal(getConfigurationBaseline([first, larger]), larger);
-  assert.equal(getConfigurationBaseline([first, missing]), first);
-  assert.equal(getConfigurationBaseline([missing]), undefined);
+  assert.equal(getConfigurationBaseline([first]), first);
   assert.equal(getConfigurationBaseline([]), undefined);
 });
 

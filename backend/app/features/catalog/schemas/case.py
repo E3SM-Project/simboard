@@ -194,10 +194,10 @@ class SharedConfigurationFieldOut(CamelOutBaseModel):
 
 
 class CaseHashConfigurationOut(CamelOutBaseModel):
-    """One hash's baseline; hashless executions each retain their own identity."""
+    """Configuration for one hash subgroup; key aliases case_hash for clients."""
 
     key: str
-    case_hash: str | None = None
+    case_hash: str
     execution_ids: list[str]
     configuration: dict[str, ConfigurationFieldOut]
     coverage: SimulationCoverageOut

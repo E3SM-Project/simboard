@@ -114,21 +114,33 @@ def test_preflight_allows_request_username_and_tracks_missing_timing_lid(
         assert result.errors == []
 
 
-def test_preflight_tracks_missing_case_identity(tmp_path):
+@pytest.mark.parametrize(
+    ("entries", "fields"),
+    [
+        (("MACH",), ["machine"]),
+        (("CASE_HASH",), ["case_hash"]),
+        (("CASE", "MACH", "CASE_HASH"), ["case_name", "machine", "case_hash"]),
+    ],
+)
+def test_preflight_tracks_missing_required_metadata(tmp_path, entries, fields):
     case = stage_continuation_case(tmp_path)
     execution_id = next(iter(EXECUTIONS))
     xml = next((case / execution_id).glob("CaseDocs.*/env_case.xml.*.gz"))
     with gzip.open(xml, "wt") as stream:
         stream.write(
-            "\n".join(line for line in ENV_CASE.splitlines() if 'id="MACH"' not in line)
+            "\n".join(
+                line
+                for line in ENV_CASE.splitlines()
+                if not any(f'id="{entry}"' in line for entry in entries)
+            )
         )
     results = []
     _discover_case_executions(case, discovery_results=results)
 
     result = next(result for result in results if result.execution_id == execution_id)
     assert result.outcome == "rejected_invalid"
-    assert result.errors[0]["field"] == "machine"
-    assert result.errors[0]["code"] == "missing_required_value"
+    assert [error["field"] for error in result.errors] == fields
+    assert {error["code"] for error in result.errors} == {"missing_required_value"}
 
 
 @pytest.mark.parametrize("invalid", [False, True])

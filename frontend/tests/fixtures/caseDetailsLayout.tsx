@@ -561,7 +561,7 @@ async function run() {
     ...record,
     executions: [
       ...executions,
-      { ...executions[2], id: 'missing-hash', executionId: 'fallback-run', caseHash: null },
+      { ...executions[2], id: 'second-hash', executionId: 'second-run', caseHash: 'second-hash' },
     ],
     configurationGroups: [
       {
@@ -592,15 +592,15 @@ async function run() {
         },
       },
       {
-        key: 'missing:missing-hash',
-        caseHash: null,
-        executionIds: ['fallback-run'],
+        key: 'second-hash',
+        caseHash: 'second-hash',
+        executionIds: ['second-run'],
         configuration: {
           compset_alias: {
             source: {
               value: 'COMMON-COMPSET',
-              executionId: 'fallback-run',
-              executionUuid: 'missing-hash',
+              executionId: 'second-run',
+              executionUuid: 'second-hash',
               runDate: null,
             },
             differences: [],
@@ -609,8 +609,8 @@ async function run() {
           grid_alias: {
             source: {
               value: 'ALTERNATE-GRID',
-              executionId: 'fallback-run',
-              executionUuid: 'missing-hash',
+              executionId: 'second-run',
+              executionUuid: 'second-hash',
               runDate: null,
             },
             differences: [],
@@ -625,10 +625,11 @@ async function run() {
     groupedRecord,
   );
   client.setQueryData(catalogQueryKeys.cases.detail(record.id), groupedRecord);
-  client.setQueryData(catalogQueryKeys.executions.detail('missing-hash'), {
+  client.setQueryData(catalogQueryKeys.executions.detail('second-hash'), {
     ...client.getQueryData<ExecutionOut>(catalogQueryKeys.executions.detail('execution-3')),
-    id: 'missing-hash',
-    executionId: 'fallback-run',
+    id: 'second-hash',
+    executionId: 'second-run',
+    caseHash: 'second-hash',
   });
   await waitFor(() =>
     [...document.querySelectorAll('button')].find(
@@ -753,37 +754,37 @@ async function run() {
     groupTable.querySelectorAll('th')[3].getAttribute('aria-sort') === 'descending',
     'Grouping retains run sort',
   );
-  const fallbackGroup = [
+  const secondGroup = [
     ...document.querySelectorAll<HTMLButtonElement>('button[aria-expanded]'),
-  ].find((button) => button.textContent?.includes('Missing Case Hash'))!;
-  fallbackGroup.click();
-  await waitFor(() => document.querySelector('[aria-label="Select fallback-run for compare"]'));
+  ].find((button) => button.textContent?.includes('second-hash'))!;
+  secondGroup.click();
+  await waitFor(() => document.querySelector('[aria-label="Select second-run for compare"]'));
   document
-    .querySelector<HTMLButtonElement>('[aria-label="Select fallback-run for compare"]')!
+    .querySelector<HTMLButtonElement>('[aria-label="Select second-run for compare"]')!
     .click();
   await waitFor(
     () =>
       document
-        .querySelector('[aria-label="Select fallback-run for compare"]')
+        .querySelector('[aria-label="Select second-run for compare"]')
         ?.getAttribute('aria-checked') === 'true',
   );
   [...document.querySelectorAll<HTMLButtonElement>('button')]
     .find((button) => button.textContent === 'Compare (3)')!
     .click();
-  await waitFor(() => document.querySelector('[aria-label="Remove fallback-run"]'));
+  await waitFor(() => document.querySelector('[aria-label="Remove second-run"]'));
   const hashDialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
   [...hashDialog.querySelectorAll<HTMLButtonElement>('button')]
     .find((button) => button.textContent?.includes('Edit executions'))!
     .click();
-  await waitFor(() => document.querySelector('[aria-label="Compare fallback-run"]'));
+  await waitFor(() => document.querySelector('[aria-label="Compare second-run"]'));
   const hashPicker = document.querySelector<HTMLElement>('[aria-label="Select executions"]')!;
   check(
     hashPicker.textContent?.includes('Hash: test-hash') &&
-      hashPicker.textContent?.includes('Missing Case Hash'),
-    'Picker preserves conditional known and fallback hash context',
+      hashPicker.textContent?.includes('Hash: second-hash'),
+    'Picker distinguishes executions from both hash groups',
   );
-  hashPicker.querySelector<HTMLButtonElement>('[aria-label="Compare fallback-run"]')!.click();
-  await waitFor(() => !hashDialog.querySelector('[aria-label="Remove fallback-run"]'));
+  hashPicker.querySelector<HTMLButtonElement>('[aria-label="Compare second-run"]')!.click();
+  await waitFor(() => !hashDialog.querySelector('[aria-label="Remove second-run"]'));
   [...hashPicker.querySelectorAll<HTMLButtonElement>('button')]
     .find((button) => button.textContent === 'Done')!
     .click();
@@ -794,7 +795,7 @@ async function run() {
   await waitFor(() => !document.querySelector('[data-case-comparison]'));
   check(
     document
-      .querySelector('[aria-label="Select fallback-run for compare"]')
+      .querySelector('[aria-label="Select second-run for compare"]')
       ?.getAttribute('aria-checked') === 'false',
     'Cross-group picker edits synchronize table',
   );
@@ -819,27 +820,6 @@ async function run() {
     'Sorting retains selection',
   );
   await checkExecutionGroupSearch();
-  const multipleHashRecord = {
-    ...groupedRecord,
-    executions: [
-      ...groupedRecord.executions,
-      { ...executions[2], id: 'other-hash', executionId: 'other-run', caseHash: 'other-hash' },
-    ],
-  };
-  client.setQueryData(
-    catalogQueryKeys.cases.readableDetail('chrysalis', 'test.user', 'test.case'),
-    multipleHashRecord,
-  );
-  await waitFor(() =>
-    document
-      .querySelector('[data-execution-instructions]')
-      ?.textContent?.includes('Multiple case hashes detected.'),
-  );
-  check(
-    document.querySelector('[data-execution-instructions]')?.textContent ===
-      'Select 2–5 executions to compare simulation configurations and results. Multiple case hashes detected. Group by Case Hash to inspect configuration differences.',
-    'Multiple known hashes append instructions without asserting configuration changes',
-  );
   client.setQueryData(['cases', 'readable-detail', 'chrysalis', 'test.user', 'test.case'], record);
   client.setQueryData(catalogQueryKeys.cases.detail(record.id), record);
   await waitFor(
@@ -977,19 +957,19 @@ async function checkExecutionGroupSearch() {
   );
   check(
     document.querySelector('[data-execution-instructions]')?.textContent ===
-      'Select 2–5 executions to compare simulation configurations and results.',
-    'Missing-hash fallback alone retains default execution instructions',
+      'Select 2–5 executions to compare simulation configurations and results. Multiple case hashes detected. Group by Case Hash to inspect configuration differences.',
+    'Multiple hashes append grouping instructions without asserting configuration changes',
   );
   const search = section.querySelector<HTMLInputElement>('[aria-label="Search executions"]')!;
   check(
     search.placeholder === 'Search execution ID',
     'Search uses concise execution ID placeholder',
   );
-  setInput(search, 'Missing Case Hash');
+  setInput(search, 'second-hash');
   await waitFor(() => section.querySelectorAll('table tbody [role="checkbox"]').length === 1);
   check(
-    section.querySelector('[aria-label="Select fallback-run for compare"]'),
-    'Search retains missing-hash fallback matching',
+    section.querySelector('[aria-label="Select second-run for compare"]'),
+    'Search matches the actual hash rather than the execution ID',
   );
   setInput(search, 'not-a-hash');
   await waitFor(() => section.textContent?.includes('No executions match these filters.'));
@@ -1006,15 +986,13 @@ async function checkExecutionGroupSearch() {
   [...section.querySelectorAll<HTMLButtonElement>('button')]
     .find((button) => button.textContent === 'Group by Case Hash')!
     .click();
-  setInput(search, 'Missing Case Hash');
+  setInput(search, 'second-hash');
   await waitFor(() =>
-    section
-      .querySelector('[data-case-hash-baseline="true"]')
-      ?.textContent?.includes('Missing Case Hash'),
+    section.querySelector('[data-case-hash-baseline="true"]')?.textContent?.includes('second-hash'),
   );
   check(
     !section.querySelector('[aria-label="Configuration differences"]'),
-    'First displayed fallback becomes baseline without highlighting its own values',
+    'First displayed group becomes baseline without highlighting its own values',
   );
   setInput(search, 'run-1');
   await waitFor(
@@ -1543,8 +1521,8 @@ async function checkConfigurationComparison() {
         simulatedDuration: duration({ days: 10950, months: 360, years: 30, calendarAssumed: true }),
       },
       {
-        key: 'missing:run-3',
-        caseHash: null,
+        key: 'alternate-hash',
+        caseHash: 'alternate-hash',
         executionIds: ['run-3'],
         configuration: {
           ...firstConfiguration,
@@ -1598,7 +1576,7 @@ async function checkConfigurationComparison() {
   details.querySelector('summary')!.click();
   check(!details.open, 'Comparison disclosure closes table manually');
   const hashes = [...table.querySelectorAll('thead th')].slice(1);
-  check(hashes.length === 2, 'One comparison column per hash or missing-hash identity');
+  check(hashes.length === 2, 'One comparison column per hash');
   check(
     hashes[0].textContent?.includes('Reference') && !hashes[1].textContent?.includes('Reference'),
     'First hash is clearly labeled as comparison reference',
@@ -1640,10 +1618,7 @@ async function checkConfigurationComparison() {
     hashes[0].querySelector('[title]')?.getAttribute('title') === 'hash-'.repeat(40),
     'Full hash remains available',
   );
-  check(
-    hashes[1].textContent?.includes('Missing Case Hash: run-3'),
-    'Hashless execution keeps identity',
-  );
+  check(hashes[1].textContent?.includes('alternate-hash'), 'Second group displays its hash');
   check(
     hashes[1].textContent?.includes('Unavailable (partial)'),
     'Partial hash duration stays explicit',

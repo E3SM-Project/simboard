@@ -98,6 +98,7 @@ class TestIngestionWithAPIToken:
 
         db.add(
             Execution(
+                case_hash="test-case-hash",
                 case_id=case.id,
                 execution_id="1083012.260305-120012",
                 compset_long_name="FHIST",
@@ -413,6 +414,7 @@ class TestIngestionWithAPIToken:
             mock_validate.return_value = None
 
             mock_sim = ExecutionCreate(
+                caseHash="test-case-hash",
                 caseId=case.id,
                 executionId="1081156.251218-200923",
                 compsetLongName="test_compset",

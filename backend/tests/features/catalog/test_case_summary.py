@@ -68,20 +68,18 @@ def test_configuration_run_end_fallback_and_input_order_independence():
     )
 
 
-def test_shared_values_missing_groups_and_hashless_identity():
+def test_shared_values_across_required_hash_groups():
     result = summarize_case_executions(
         [
             _run("a", "one"),
             _run("b", "two", grid_alias=None),
-            _run("c", None),
-            _run("d", None, grid_alias="different"),
+            _run("c", "one"),
+            _run("d", "three", grid_alias="different"),
         ]
     )
     groups = result["configuration_groups"]
-    assert len(groups) == 4
-    hashless = [group for group in groups if group.case_hash is None]
-    assert len({group.key for group in hashless}) == 2
-    assert all(len(group.execution_ids) == 1 for group in hashless)
+    assert {group.case_hash for group in groups} == {"one", "two", "three"}
+    assert set(groups[0].execution_ids) == {"a", "c"}
     shared = result["shared_configuration"]
     assert shared["compset_alias"].value == "compset"
     assert not shared["compset_alias"].varies
@@ -115,7 +113,7 @@ def test_coverage_unions_within_and_across_hashes_and_excludes_gaps():
         ),
         _run(
             "d",
-            None,
+            "three",
             simulation_start_date="1870-01-01",
             simulation_end_date="1880-01-01",
         ),

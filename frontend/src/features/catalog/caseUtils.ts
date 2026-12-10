@@ -1,10 +1,6 @@
 import { format } from 'date-fns';
 
-import {
-  formatCaseHashLabel,
-  knownExecutionValue,
-  MISSING_CASE_HASH_LABEL,
-} from '@/lib/catalog/executionDiscovery';
+import { formatCaseHashLabel, knownExecutionValue } from '@/lib/catalog/executionDiscovery';
 import type {
   CaseHashConfigurationOut,
   ExecutionListItemOut,
@@ -14,11 +10,7 @@ import type {
 } from '@/types';
 import { compareModelDates, getModelDateDuration } from '@/utils/utils';
 
-export {
-  formatCaseHashLabel,
-  formatExecutionDateRange,
-  MISSING_CASE_HASH_LABEL,
-} from '@/lib/catalog/executionDiscovery';
+export { formatCaseHashLabel, formatExecutionDateRange } from '@/lib/catalog/executionDiscovery';
 
 export const CASE_CONFIGURATION_FIELDS = [
   ['compset_alias', 'Compset Alias'],
@@ -39,36 +31,24 @@ export interface CaseHashConfigurationDifference {
   label: string;
   value: string;
   baselineValue: string;
-  baselineHash: string | null;
+  baselineHash: string;
 }
 
 export const getCaseHashConfigurationDifferences = (
   groups: CaseHashConfigurationOut[],
-  baselineHash: string | null | undefined,
+  baselineHash: string | undefined,
 ) => {
-  const differences = new Map<string | null, CaseHashConfigurationDifference[]>();
+  const differences = new Map<string, CaseHashConfigurationDifference[]>();
   if (baselineHash === undefined) return differences;
-  const byHash = new Map<string | null, CaseHashConfigurationOut[]>();
-  for (const group of groups) {
-    const hashGroups = byHash.get(group.caseHash) ?? [];
-    hashGroups.push(group);
-    byHash.set(group.caseHash, hashGroups);
-  }
   for (const [field, label] of CASE_CONFIGURATION_FIELDS) {
     const valuesByHash = new Map(
-      [...byHash].map(([caseHash, hashGroups]) => [
-        caseHash,
-        [
-          ...new Set(
-            hashGroups.flatMap((group) => {
-              const metadata = group.configuration[field];
-              return [metadata?.source, ...(metadata?.differences ?? [])]
-                .map((observation) => knownExecutionValue(observation?.value))
-                .filter((value): value is string => value != null);
-            }),
-          ),
-        ],
-      ]),
+      groups.map(({ caseHash, configuration }) => {
+        const metadata = configuration[field];
+        const values = [metadata?.source, ...(metadata?.differences ?? [])]
+          .map((observation) => knownExecutionValue(observation?.value))
+          .filter((value): value is string => value != null);
+        return [caseHash, [...new Set(values)]];
+      }),
     );
     const baselineValues = valuesByHash.get(baselineHash) ?? [];
     if (baselineValues.length === 0) continue;
@@ -95,17 +75,14 @@ export const getCaseHashConfigurationDifferences = (
   return differences;
 };
 
-export const sortCaseHashGroups = <T extends { caseHash: string | null; executions: unknown[] }>(
+export const sortCaseHashGroups = <T extends { caseHash: string; executions: unknown[] }>(
   groups: T[],
 ): T[] =>
-  [...groups].sort((left, right) => {
-    const countDifference = right.executions.length - left.executions.length;
-    if (countDifference !== 0) return countDifference;
-    if (left.caseHash == null && right.caseHash != null) return 1;
-    if (left.caseHash != null && right.caseHash == null) return -1;
-
-    return (left.caseHash ?? '').localeCompare(right.caseHash ?? '');
-  });
+  [...groups].sort(
+    (left, right) =>
+      right.executions.length - left.executions.length ||
+      left.caseHash.localeCompare(right.caseHash),
+  );
 
 export const formatExecutionDuration = (execution: ExecutionSummaryOut) => {
   if (
@@ -183,14 +160,11 @@ export const describeSimulatedDuration = (duration?: SimulationDurationOut) => {
 };
 
 export const getConfigurationBaseline = (groups: CaseHashConfigurationOut[]) =>
-  [...groups]
-    .filter((group) => group.caseHash != null)
-    .sort(
-      (left, right) =>
-        right.executionIds.length - left.executionIds.length ||
-        (left.caseHash ?? '').localeCompare(right.caseHash ?? '') ||
-        left.key.localeCompare(right.key),
-    )[0];
+  [...groups].sort(
+    (left, right) =>
+      right.executionIds.length - left.executionIds.length ||
+      left.caseHash.localeCompare(right.caseHash),
+  )[0];
 
 export const getConfigurationDiffParts = (
   value: string,
@@ -245,13 +219,10 @@ export const getConfigurationDiffParts = (
 
 export interface ExecutionSummaryGroup {
   key: string;
-  caseHash: string | null;
+  caseHash: string;
   label: string;
-  isFallback: boolean;
   executions: ExecutionSummaryOut[];
 }
-
-export type ExecutionSummaryGroupFilter = 'all' | 'multiRun' | 'missing';
 
 export interface ExecutionDateSort {
   key: 'simulation' | 'run' | 'executionId' | 'initialization' | 'machine';
@@ -378,8 +349,7 @@ export const groupExecutionSummaries = (
   >();
 
   for (const execution of sortExecutionSummaries(executions)) {
-    const isFallback = execution.caseHash == null;
-    const key = execution.caseHash ?? '__missing_case_hash__';
+    const key = execution.caseHash;
     const latestExecutionStartDate = execution.simulationStartDate;
     const existingGroup = groups.get(key);
 
@@ -394,8 +364,7 @@ export const groupExecutionSummaries = (
     groups.set(key, {
       key,
       caseHash: execution.caseHash,
-      label: isFallback ? MISSING_CASE_HASH_LABEL : formatCaseHashLabel(execution.caseHash),
-      isFallback,
+      label: formatCaseHashLabel(execution.caseHash),
       executions: [execution],
       latestExecutionStartDate,
     });
@@ -403,10 +372,6 @@ export const groupExecutionSummaries = (
 
   return [...groups.values()]
     .sort((left, right) => {
-      if (left.isFallback !== right.isFallback) {
-        return left.isFallback ? 1 : -1;
-      }
-
       if (left.latestExecutionStartDate !== right.latestExecutionStartDate) {
         return compareModelDates(right.latestExecutionStartDate, left.latestExecutionStartDate);
       }
@@ -421,24 +386,6 @@ export const groupExecutionSummaries = (
       key: group.key,
       caseHash: group.caseHash,
       label: group.label,
-      isFallback: group.isFallback,
       executions: group.executions,
     }));
-};
-
-export const matchesExecutionGroupFilter = <
-  T extends { isFallback: boolean; executions: unknown[] },
->(
-  group: T,
-  filterMode: ExecutionSummaryGroupFilter,
-) => {
-  switch (filterMode) {
-    case 'multiRun':
-      return group.executions.length > 1;
-    case 'missing':
-      return group.isFallback;
-    case 'all':
-    default:
-      return true;
-  }
 };

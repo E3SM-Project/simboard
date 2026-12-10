@@ -11,7 +11,6 @@ import {
   getExecutionDiscoveryContext,
   getExecutionSummary,
   knownExecutionValue,
-  MISSING_CASE_HASH_LABEL,
 } from '@/lib/catalog/executionDiscovery';
 
 export const ExecutionMetadataDetails = ({
@@ -45,14 +44,10 @@ export const ExecutionMetadataDetails = ({
         <p className="break-all font-mono font-medium">{summary.executionId}</p>
         <p className="mt-2">Simulation: {summary.simulationPeriod}</p>
         <dl className="mt-1 space-y-1">
-          {candidate.summary.caseHash || discovery.showCaseHash ? (
-            <div>
-              <dt className="inline font-medium">Case Hash: </dt>
-              <dd className="inline break-all">
-                {candidate.summary.caseHash ?? MISSING_CASE_HASH_LABEL}
-              </dd>
-            </div>
-          ) : null}
+          <div>
+            <dt className="inline font-medium">Case Hash: </dt>
+            <dd className="inline break-all">{candidate.summary.caseHash}</dd>
+          </div>
           {EXECUTION_METADATA_FIELDS.map(([key, label]) => (
             <div key={key}>
               <dt className="inline font-medium">{label}: </dt>

@@ -128,9 +128,10 @@ for configuration and scheduler instructions.
 ## Stored Results
 
 - PostgreSQL stores normalized cases, executions, machines, artifacts, links,
-  and audit records. `CASE_HASH` groups related executions without assigning
-  a persistent reference execution. Artifact paths are references, not copies;
-  sites may clean up the original directories.
+  and audit records. Every execution needs a nonblank `CASE_HASH` from
+  `env_case.xml` to join a group within its case. Ingestion rejects runs missing
+  the value, and manual API creation requires `caseHash`. Artifact paths are
+  references, not copies; sites may clean up the original directories.
 - New cases default to `development`. A trusted Chrysalis v3 upload can assign
   `production` to a matching case, including a matching record with a null
   classification on a duplicate-only upload. Ordinary ingestion preserves
