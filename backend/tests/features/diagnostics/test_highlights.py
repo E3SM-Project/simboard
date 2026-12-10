@@ -1,5 +1,6 @@
 """Choosing a case's quick-look plots from one E3SM Diags run."""
 
+import threading
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
@@ -188,7 +189,10 @@ class TestReadHighlights:
         )
         found = read_highlights(VIEWER + "index.html", fetch)
 
-        assert calls == [f"{VIEWER}lat_lon/index.html", f"{VIEWER}cmip6/index.html"]
+        assert sorted(calls) == [
+            f"{VIEWER}cmip6/index.html",
+            f"{VIEWER}lat_lon/index.html",
+        ]
         assert found.url == VIEWER and found.image_base_url == f"{RUN}/"
         assert [p.key for p in found.plots] == [
             "lat_lon/GPCP_v3.2/PRECT-ANN-global",
@@ -197,6 +201,17 @@ class TestReadHighlights:
             "cmip6/amip",
         ]
         assert not found.partial and found.error is None
+
+    def test_reads_both_pages_at_the_same_time(self):
+        both_started = threading.Barrier(2, timeout=5)
+
+        def fetch(url: str, _remaining: float = 30.0) -> FetchResult:
+            # Sequential reads would leave the first one waiting here alone.
+            both_started.wait()
+            return ABSENT
+
+        assert read_highlights(VIEWER, fetch).error is None
+        assert not both_started.broken
 
     def test_a_run_without_these_pages_is_empty_not_an_error(self):
         fetch, _ = site({})

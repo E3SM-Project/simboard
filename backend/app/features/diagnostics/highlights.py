@@ -1,17 +1,18 @@
 """Pick the few published plots that summarize a case at a glance.
 
-A case can publish thousands of diagnostics images. Its page leads with a
-short default set from one E3SM Diags run: annual-mean maps of a few headline
+A case can publish thousands of diagnostics images. Its page shows a short
+default set from one E3SM Diags run: annual-mean maps of a few headline
 variables, and the run's CMIP6 comparison summaries where it published them.
 
-Only two viewer pages are read (``lat_lon`` and ``cmip6``), so a first view
-does not wait for the whole catalog.
+Only two viewer pages are read (``lat_lon`` and ``cmip6``), at the same time,
+so a first view does not wait for the whole catalog.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from urllib.parse import unquote, urljoin
@@ -46,6 +47,7 @@ _SUMMARY_PATH_RE = re.compile(
     r"^viewer/cmip6-comparison-data/cmip6_(?P<experiment>[A-Za-z0-9]+)\.png$"
 )
 _EXPERIMENT_TITLES = {"amip": "AMIP"}
+_PAGES = (HEADLINE_SET, SUMMARY_SET)
 
 # Observations cover this window, and E3SM Diags compares against the CMIP6
 # average over it, so a climatology inside it is the one to lead with.
@@ -186,9 +188,10 @@ def read_highlights(url: str, fetch: Fetcher, case_name: str = "") -> Highlights
     if not is_allowed_url(viewer):
         return Highlights(viewer, image_base, error="url_not_allowed")
 
-    budget = Budget(2, settings.diagnostics_discovery_deadline_seconds)
-    maps = budget.fetch(fetch, urljoin(viewer, f"{HEADLINE_SET}/index.html"))
-    summaries = budget.fetch(fetch, urljoin(viewer, f"{SUMMARY_SET}/index.html"))
+    budget = Budget(len(_PAGES), settings.diagnostics_discovery_deadline_seconds)
+    pages = [urljoin(viewer, f"{name}/index.html") for name in _PAGES]
+    with ThreadPoolExecutor(max_workers=len(pages)) as pool:
+        maps, summaries = pool.map(lambda page: budget.fetch(fetch, page), pages)
 
     plots: list[Highlight] = []
     if maps and maps.body:
