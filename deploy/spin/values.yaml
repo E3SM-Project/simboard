@@ -1,0 +1,57 @@
+rancherUserId: ""
+
+spin:
+  # Supply the authorized NERSC numeric UID at deploy time.
+  runAsUser: null
+  runAsGroup: 62756
+  performanceArchivePath: /global/cfs/cdirs/e3sm/performance_archive
+  oldPerformanceArchivePath: /global/cfs/cdirs/e3sm/OLD_PERF
+  diagnosticsArchivePath: /global/cfs/cdirs/e3sm/www/diagnostics_archive
+
+images:
+  backend:
+    repository: registry.nersc.gov/e3sm/simboard/backend
+    tag: ""
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: registry.nersc.gov/e3sm/simboard/frontend
+    tag: ""
+    pullPolicy: IfNotPresent
+  db:
+    repository: postgres
+    tag: "17"
+    pullPolicy: Always
+
+ports:
+  backend: 8000
+  frontend: 80
+  db: 5432
+
+ingress:
+  className: nginx
+  proxyBodySize: 325m
+  frontendHost: ""
+  backendHost: ""
+  aliasHost: ""
+
+cronJobs:
+  suspend: false
+  stagingIngestor:
+    schedule: "*/15 * * * *"
+  archiveIngestor:
+    schedule: "0 12 * * *"
+    concurrencyPolicy: Forbid
+  diagnosticsScanner:
+    schedule: "0 2,8,14,20 * * *"
+
+# Names of resources provisioned outside the chart.
+existingSecrets:
+  registry: registry-nersc
+  backend: simboard-backend-env
+  db: simboard-db
+  tls: simboard-tls-cert
+  stagingIngestor: nersc-staging-ingestor-env
+  archiveIngestor: nersc-archive-ingestor-env
+  diagnosticsScanner: nersc-diagnostics-scanner-env
+
+existingDbClaim: ""

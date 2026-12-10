@@ -1,0 +1,65 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nersc-archive-ingestor
+  namespace: {{ .Release.Namespace | quote }}
+{{- with .Values.rancherUserId }}
+  annotations:
+    field.cattle.io/creatorId: {{ . | quote }}
+{{- end }}
+spec:
+  concurrencyPolicy: {{ .Values.cronJobs.archiveIngestor.concurrencyPolicy | quote }}
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          affinity: {}
+          containers:
+            - args:
+                - '-m'
+                - app.scripts.ingestion.job_health
+                - run
+                - app.scripts.ingestion.nersc_archive_ingestor
+              command:
+                - python
+              envFrom:
+                - secretRef:
+                    name: {{ required "set existingSecrets.archiveIngestor" .Values.existingSecrets.archiveIngestor | quote }}
+                    optional: false
+              image: {{ printf "%s:%s" .Values.images.backend.repository (required "set images.backend.tag" .Values.images.backend.tag) | quote }}
+              imagePullPolicy: {{ .Values.images.backend.pullPolicy | quote }}
+              name: nersc-archive-ingestor
+              resources: {}
+              securityContext:
+                runAsUser: {{ include "simboard.spinUid" . }}
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                privileged: false
+                readOnlyRootFilesystem: false
+                runAsNonRoot: false
+              terminationMessagePath: /dev/termination-log
+              terminationMessagePolicy: File
+              volumeMounts:
+                - mountPath: /OLD_PERF
+                  name: archive
+                  readOnly: true
+          dnsPolicy: ClusterFirst
+          imagePullSecrets:
+            - name: {{ required "set existingSecrets.registry" .Values.existingSecrets.registry | quote }}
+          restartPolicy: Never
+          schedulerName: default-scheduler
+          securityContext:
+            fsGroup: {{ .Values.spin.runAsGroup }}
+            runAsGroup: {{ .Values.spin.runAsGroup }}
+          terminationGracePeriodSeconds: 30
+          volumes:
+            - hostPath:
+                path: {{ .Values.spin.oldPerformanceArchivePath | quote }}
+                type: Directory
+              name: archive
+  schedule: {{ .Values.cronJobs.archiveIngestor.schedule | quote }}
+  successfulJobsHistoryLimit: 7
+  suspend: {{ .Values.cronJobs.suspend | toJson }}

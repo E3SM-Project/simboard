@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  annotations:
+    pv.kubernetes.io/bind-completed: 'yes'
+    pv.kubernetes.io/bound-by-controller: 'yes'
+    volume.beta.kubernetes.io/storage-provisioner: cluster.local/nfs-subdir-external-provisioner-vast
+    volume.kubernetes.io/storage-provisioner: cluster.local/nfs-subdir-external-provisioner-vast
+  creationTimestamp: '2026-04-01T18:44:58Z'
+  finalizers:
+    - kubernetes.io/pvc-protection
+  name: db-simboard-pvc
+  namespace: simboard
+  resourceVersion: '1165152665'
+  uid: dfe02705-7167-4923-85d1-d735e66de60c
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: nfs-client-vast
+  volumeMode: Filesystem
+  volumeName: pvc-dfe02705-7167-4923-85d1-d735e66de60c

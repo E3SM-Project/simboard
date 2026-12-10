@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  internalTrafficPolicy: Cluster
+  ipFamilies:
+    - IPv4
+  ipFamilyPolicy: SingleStack
+  ports:
+    - name: fastapi
+      port: {{ .Values.ports.backend }}
+      protocol: TCP
+      targetPort: {{ .Values.ports.backend }}
+  selector:
+    workload.user.cattle.io/workloadselector: {{ printf "apps.deployment-%s-backend" .Release.Namespace | quote }}
+  sessionAffinity: None
+  type: ClusterIP
