@@ -6,70 +6,175 @@ Use the [Helm workflow](#helm-deployment) for a new Spin installation, starting 
 
 ## Helm deployment
 
-The examples target production. For a new dev namespace, use the same workflow with its own kubeconfig, values, storage, Secrets, and hostnames. Do not use it to adopt the existing Rancher dev workloads.
+Run these steps in order for a **fresh production release**. Use Bash from the repo root unless noted. Stop on a failed check. Do not use this procedure to adopt the Rancher-managed dev release.
 
-### Prepare the target
+### 1. Pin the release and provision production
 
-1. In Rancher, choose the target cluster and project. Create the namespace and a Postgres PVC, or verify the approved claim already exists. If the claim contains data, verify a restorable backup before the first Helm install. Create the [required Secrets](#prerequisites-create-first) in that namespace; keep credentials out of Git and Helm values. Provision DNS and TLS for public production access. Helm creates workloads, Services, and Ingress, not the namespace, PVC, or Secrets.
-2. Check out a pinned Git revision containing the chart. The production commands require `deploy/spin/prod/values.yaml`, to be added in #304. Pin the release image tags, use a frontend built for the production API, and set the hosts, Spin Ingress alias (`lb.<namespace>.production.svc.spin.nersc.org`), PVC, and Secret references. Keep `cronJobs.suspend: true` for the first install.
-3. Download the production cluster kubeconfig from Rancher to `$HOME/.kube/production.yaml`. Store `spin.runAsUser` (your authorized numeric NERSC UID) and `rancherUserId` (not an API token) in a private `$HOME/spin-operator.values.yaml`. Set `SPIN_PROD_NAMESPACE` to the approved production namespace. From the repo root in Bash:
+1. In a separate checkout, run `git fetch --tags upstream` and `git switch --detach "$SPIN_CHART_REV"`, where `SPIN_CHART_REV` is the reviewed tag or full commit containing `deploy/spin/prod/values.yaml`. Record the output of `git rev-parse HEAD`.
+2. In Rancher, select the approved production cluster and project. Create the approved namespace and a **fresh** PVC named `db-simboard-prod-pvc` using the approved Spin storage class and capacity. Do not attach a dev or existing SimBoard database volume. Provision the [required Secrets](#prerequisites-create-first), including registry pull access and a TLS certificate for the production hosts. Prepare the DNS records for the two hosts in the production values. Do not publish public DNS until backup verification passes.
+3. Download the production kubeconfig to `$HOME/.kube/production.yaml`. Set `SPIN_PROD_NAMESPACE` to the approved namespace. Create `$HOME/spin-operator.values.yaml` with mode `600` and set `spin.runAsUser` to the authorized numeric NERSC UID and `rancherUserId` to the Rancher user ID, not an API token. If the production values do not yet pin images, set `images.backend.tag` and `images.frontend.tag` in that file to the verified version tags from the [production build workflows](deployment-and-release.md#release-builds-component-scoped-tags). Confirm both images exist in the NERSC registry and the frontend build used `VITE_API_BASE_URL=https://simboard-api.e3sm.org`. Do not use `dev`, `latest`, `manual`, or the CI placeholder. Remove the private tag overrides once tags are pinned in Git so future pins take effect. Keep credentials and filled Secret files outside Git and out of all Helm values.
 
-   ```bash
-   chart=deploy/spin
-   release=simboard
-   namespace="${SPIN_PROD_NAMESPACE:?Set the production namespace}"
-   kubeconfig="$HOME/.kube/production.yaml"
-   chmod 600 "$kubeconfig"
-   kubectl --kubeconfig "$kubeconfig" config current-context
-   kubectl --kubeconfig "$kubeconfig" config view --minify -o jsonpath='{.clusters[0].cluster.server}{"\n"}'
-   target=(--kubeconfig "$kubeconfig" -n "$namespace")
-   values=(-f "$chart/prod/values.yaml" -f "$HOME/spin-operator.values.yaml")
-   helm list "${target[@]}" --all
-   kubectl "${target[@]}" get deployment,service,cronjob,ingress
-   ```
+### 2. Verify the cluster and preview the install
 
-   Verify the context and server against the production cluster in Rancher. Stop if the connection fails or a fresh install would replace existing SimBoard resources. Confirm both backend database URLs point to the intended databases, not dev. The migrate init container runs as soon as the backend starts.
+```bash
+chart=deploy/spin
+release=simboard
+namespace="${SPIN_PROD_NAMESPACE:?Set the approved production namespace}"
+kubeconfig="$HOME/.kube/production.yaml"
+chmod 600 "$kubeconfig" "$HOME/spin-operator.values.yaml"
+kubectl --kubeconfig "$kubeconfig" config current-context
+kubectl --kubeconfig "$kubeconfig" config view --minify -o jsonpath='{.clusters[0].cluster.server}{"\n"}'
+target=(--kubeconfig "$kubeconfig" -n "$namespace")
+values=(-f "$chart/prod/values.yaml" -f "$HOME/spin-operator.values.yaml"
+        --set-string "ingress.aliasHost=lb.$namespace.production.svc.spin.nersc.org")
+suspended=("${values[@]}" --set cronJobs.suspend=true)
+helm list "${target[@]}" --all
+kubectl "${target[@]}" get deployment,service,cronjob,job,ingress
+kubectl "${target[@]}" get pvc db-simboard-prod-pvc
+kubectl "${target[@]}" get secret registry-nersc simboard-backend-env simboard-db simboard-tls-cert
+```
 
-### Install or upgrade
-
-Run the preview before either operation. Verify the target namespace, image tags, hostnames, Secret references, and PVC. The render must not create a PVC or Secret. For the first install, all ingestion CronJobs must be suspended.
+Verify the context and server in Rancher. For a fresh install, stop if the release or any chart workload, Service, or Ingress already exists. For an authorized upgrade, verify that the existing resources belong to the intended Helm release, then use [Upgrade an existing release](#upgrade-an-existing-release). The chart uses fixed names, so changing the release name does not avoid a collision. Check that both backend database URLs are for the approved production environment and that `DATABASE_URL` matches `POSTGRES_DB`. Migration starts automatically on backend startup.
 
 ```bash
 rendered=$(mktemp)
-helm lint "$chart" "${values[@]}" &&
-  helm template "$release" "$chart" "${target[@]}" "${values[@]}" >| "$rendered" &&
-  kubectl "${target[@]}" apply --dry-run=server -f "$rendered"
+helm lint "$chart" -n "$namespace" "${suspended[@]}" &&
+  helm template "$release" "$chart" -n "$namespace" "${suspended[@]}" >| "$rendered"
 ```
 
-If the preview passes, choose one:
-
-- **Fresh install:** `helm install "$release" "$chart" "${target[@]}" "${values[@]}" --wait`
-- **Existing Helm release:** Update the values, verify a restorable backup before a schema-changing upgrade, and run `helm upgrade "$release" "$chart" "${target[@]}" "${values[@]}" --wait`. Plan for possible downtime during backend or PostgreSQL rollouts.
-
-### Verify the release
-
-Helm reporting `deployed` is not enough. Check that the backend completes its rollout and that the `migrate` init container succeeds:
+Review the render for the namespace, hosts, verified image tags, existing Secret and PVC references, and `suspend: true` on all three CronJobs. It must not create a Secret or PVC. Then run:
 
 ```bash
+kubectl "${target[@]}" apply --dry-run=server -f "$rendered"
+```
+
+### 3. Install and verify
+
+```bash
+helm install "$release" "$chart" "${target[@]}" "${suspended[@]}" --wait
+kubectl "${target[@]}" rollout status deployment/db --timeout=5m
 kubectl "${target[@]}" rollout status deployment/backend --timeout=5m
 kubectl "${target[@]}" logs deployment/backend -c migrate
 kubectl "${target[@]}" rollout status deployment/frontend --timeout=5m
-kubectl "${target[@]}" get pvc,cronjob
+kubectl "${target[@]}" get pvc db-simboard-prod-pvc
+kubectl "${target[@]}" get cronjobs -o 'custom-columns=NAME:.metadata.name,SUSPENDED:.spec.suspend'
+rm -f "$rendered"
 ```
 
-After each production rollout, verify `https://simboard.e3sm.org/health` and `https://simboard-api.e3sm.org/api/v1/health`. Confirm the frontend calls the production API, the correct PVC is bound, and existing data is readable after upgrades.
-
-Before opening production to users or enabling writes from ingestion, configure periodic Postgres backups and verify a restore to a separate database.
-
-Provision job credentials using steps 1–3 of [ingestion setup](#setup-procedure-new-ingestion-script) and the [diagnostics Secret setup](#setup-procedure). Skip the optional ingestion POST and the Rancher job creation steps. Set `DRY_RUN=true` in all three job Secrets and keep the CronJobs suspended. Run and review one dry-run Job at a time, changing `job` for each CronJob:
+Confirm migrations succeeded, the claim is `Bound`, and all CronJobs are suspended. For a fresh install, test both production hostnames before public DNS is active by adding `--resolve "<hostname>:443:<approved-ingress-ip>"` to each request. Do not bypass certificate validation.
 
 ```bash
-job=nersc-staging-ingestor
-kubectl "${target[@]}" create job "${job}-dry-run" --from="cronjob/$job"
-kubectl "${target[@]}" logs -f "job/${job}-dry-run"
+curl -fsS https://simboard.e3sm.org/health
+curl -fsS https://simboard-api.e3sm.org/api/v1/health
 ```
 
-After the dry runs pass, set `DRY_RUN=false` and configure `SIMBOARD_JOB_ID` in each Secret, plus `SIMBOARD_JOB_SCAN_MODE=diagnostics` for the scanner. Set `cronJobs.suspend: false`, run a Helm upgrade, and verify scheduled Jobs, health reports, and diagnostic links under #304.
+In the browser, confirm the frontend sends API requests to `https://simboard-api.e3sm.org`.
+
+### 4. Schedule Postgres backups and verify a restore
+
+Before opening the service to users or enabling ingestion, configure a recurring job on an approved backup host with noninteractive production access. Set `backup_dir` to protected off-cluster storage, agree on the schedule and retention with the operator, and configure alerts for failed or overdue backups. Set the approved `SPIN_PROD_NAMESPACE` and the backup account's `SPIN_BACKUP_KUBECONFIG` in the scheduled job's private environment. Use this Bash script as the job:
+
+```bash
+set -e
+umask 077
+target=(--kubeconfig "${SPIN_BACKUP_KUBECONFIG:?}" -n "${SPIN_PROD_NAMESPACE:?}")
+dump="${backup_dir:?}/simboard-$(date -u +%Y%m%dT%H%M%SZ).dump"
+partial=$(mktemp "$dump.XXXXXX")
+trap 'rm -f "$partial"' EXIT
+kubectl "${target[@]}" exec deployment/db -- sh -ec \
+  'PGPASSWORD="$POSTGRES_PASSWORD" exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  > "$partial"
+mv "$partial" "$dump"
+```
+
+Confirm a scheduled run produced a complete dump. From a host with compatible PostgreSQL client tools, configure a libpq service named `simboard-restore` pointing to a **separate, empty** restore database. Verify that target before running the restore. Do not use the application's production database or connection settings. On that host, set `dump` to the path of the completed dump in protected storage.
+
+```bash
+pg_restore --exit-on-error --no-owner --no-privileges --dbname=service=simboard-restore "$dump"
+psql 'service=simboard-restore' -X -v ON_ERROR_STOP=1 -c 'SELECT version_num FROM alembic_version;' -c '\dt'
+```
+
+Compare the Alembic revision, tables, and representative data (or expected empty tables on a fresh install) with production. Record the result and repeat the restore drill periodically. After the first successful restore, publish DNS and repeat both HTTPS checks from step 3 without `--resolve`.
+
+### 5. Enable and verify ingestion
+
+1. Provision production credentials using steps 1–3 of [ingestion setup](#setup-procedure-new-ingestion-script) and the [diagnostics Secret setup](#setup-procedure). Skip the optional POST and Rancher workload creation. Set `DRY_RUN=true` in all three job Secrets. While the CronJobs are suspended, run the following for each of `nersc-staging-ingestor`, `nersc-archive-ingestor`, and `nersc-diagnostics-scanner`, one at a time. Use a new Job name for each retry.
+
+   ```bash
+   job=nersc-staging-ingestor
+   trial="$job-dry-$(date -u +%Y%m%d%H%M%S)"
+   kubectl "${target[@]}" create job "$trial" --from="cronjob/$job"
+   kubectl "${target[@]}" get job "$trial" -w
+   ```
+
+   Stop watching when the Job reaches `Complete` or `Failed`. Confirm `Complete` and review the output of `kubectl "${target[@]}" logs "job/$trial"` before proceeding.
+
+2. After reviewing all dry-run results and passing the backup gate, set `DRY_RUN=false` and configure `SIMBOARD_JOB_ID` in each job Secret, plus `SIMBOARD_JOB_SCAN_MODE=diagnostics` for the scanner. Unsuspending can trigger missed runs immediately. Let the scheduled staging, archive, and diagnostics jobs complete their production workloads; don't start overlapping manual Jobs.
+
+   ```bash
+   enabled=("${values[@]}" --set cronJobs.suspend=false)
+   rendered=$(mktemp)
+   helm template "$release" "$chart" -n "$namespace" "${enabled[@]}" >| "$rendered" &&
+     kubectl "${target[@]}" apply --dry-run=server -f "$rendered"
+   ```
+
+   Run `kubectl "${target[@]}" diff -f "$rendered"` and review the differences (exit `1` means differences were found). Apply only if the changes are limited to the intended CronJob settings:
+
+   ```bash
+   helm upgrade "$release" "$chart" "${target[@]}" "${enabled[@]}" --wait
+   kubectl "${target[@]}" get cronjobs,jobs
+   rm -f "$rendered"
+   ```
+
+   Set `job_name` to each scheduled Job name. Check completion with `kubectl "${target[@]}" get job "$job_name"`, review `kubectl "${target[@]}" logs "job/$job_name"`, and confirm [job health reporting](setup-ingestion-operations.md#report-scheduled-job-health). Keep the explicit suspension setting on subsequent upgrades. If runs target the wrong data or repeatedly fail, reapply `helm upgrade "$release" "$chart" "${target[@]}" "${suspended[@]}" --wait` and review active Jobs separately; suspension does not stop them.
+
+3. On Chrysalis, follow [remote-site setup](setup-ingestion-operations.md#remote-site-operations) and use the protected production API environment. Run staging and archive without a case cap, reviewing each dry run before the corresponding live run. Coordinate with the site scheduler so manual and scheduled runs do not overlap.
+
+   ```bash
+   export SIMBOARD_ROOT=/lcrc/group/e3sm/simboard
+   make ingest-dry-run machine=chrysalis env=prod scan_mode=staging
+   make ingest-dry-run machine=chrysalis env=prod scan_mode=archive
+   make diags-dry-run site=chrysalis env=prod
+   ```
+
+   Review the discovered cases, paths, and production API target before running:
+
+   ```bash
+   make ingest-apply machine=chrysalis env=prod scan_mode=staging
+   make ingest-apply machine=chrysalis env=prod scan_mode=archive
+   make diags-apply site=chrysalis env=prod
+   ```
+
+4. Follow the [v3 configuration steps](setup-ingestion-operations.md#e3sm-v3-metadata-backfill-operation), then run `make v3-ingest-dry-run env=prod` and `make v3-ingest-apply env=prod` on Chrysalis. Once the cases exist, run the HPSS linker from the production backend using the Spin shell from step 2:
+
+   ```bash
+   kubectl "${target[@]}" exec deployment/backend -c backend -- \
+     python -m app.scripts.ingestion.v3_data.lcrc_v3_hpss_linker
+   ```
+
+   Review the proposed case mappings and resolve unexpected missing or ambiguous matches. Repeat the command with `--apply`. On Chrysalis, run `make v3-diags-dry-run env=prod`, review matches, then run `make v3-diags-apply env=prod`. In SimBoard, verify representative HPSS and diagnostic links point to the intended cases, and record the job results in #304.
+
+### Upgrade an existing release
+
+Do not rerun provisioning or the fresh install. Use the new pinned revision and set up the `target` and `values` arrays from steps 1–2. Verify a restorable backup before a schema-changing upgrade. Check the current CronJob state with `kubectl "${target[@]}" get cronjobs -o 'custom-columns=NAME:.metadata.name,SUSPENDED:.spec.suspend'`. Keep ingestion enabled if already live; otherwise leave it suspended.
+
+```bash
+suspend=false # Set to true if ingestion is still suspended.
+upgrade_values=("${values[@]}" --set "cronJobs.suspend=$suspend")
+rendered=$(mktemp)
+helm lint "$chart" -n "$namespace" "${upgrade_values[@]}" &&
+  helm template "$release" "$chart" -n "$namespace" "${upgrade_values[@]}" >| "$rendered" &&
+  kubectl "${target[@]}" apply --dry-run=server -f "$rendered"
+```
+
+Review the rendered changes with `kubectl "${target[@]}" diff -f "$rendered"`. Then run:
+
+```bash
+helm upgrade "$release" "$chart" "${target[@]}" "${upgrade_values[@]}" --wait
+rm -f "$rendered"
+```
+
+Repeat the rollout, migration, PVC, CronJob, and HTTPS checks from step 3. Confirm existing data is readable.
 
 ### Recover a failed rollout
 
