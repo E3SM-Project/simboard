@@ -1,64 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 
 import { resolvePaceExecution, updateExecution } from '@/api/catalog';
 import { useAuth } from '@/auth/hooks/useAuth';
 import { LoadingState } from '@/components/ui/loading-state';
-import {
-  ExecutionDetailsView,
-  type ExecutionSaveError,
-} from '@/features/catalog/components/ExecutionDetailsView';
+import { ExecutionDetailsView } from '@/features/catalog/components/ExecutionDetailsView';
+import { type DetailSaveError, getDetailSaveError } from '@/features/catalog/detailSaveErrors';
 import { useMetadataHistory } from '@/features/catalog/hooks/useMetadataHistory';
 import { useReadableExecution } from '@/lib/catalog/hooks/useReadableExecution';
 import { invalidateCatalog } from '@/lib/catalog/invalidateCatalog';
 import type { ExecutionOut, ExecutionUpdate } from '@/types';
-
-const getUpdateError = (error: unknown): ExecutionSaveError => {
-  if (axios.isAxiosError(error)) {
-    const detail = error.response?.data?.detail;
-
-    if (typeof detail === 'string') {
-      return {
-        message: detail,
-        validationDetails: [],
-      };
-    }
-
-    if (Array.isArray(detail)) {
-      const validationDetails = detail
-        .map((item) => {
-          const message = typeof item?.msg === 'string' ? item.msg : null;
-          const loc = Array.isArray(item?.loc)
-            ? item.loc.filter(
-                (part: unknown): part is string | number =>
-                  typeof part === 'string' || typeof part === 'number',
-              )
-            : [];
-
-          if (!message) return null;
-          return {
-            loc,
-            msg: message,
-          };
-        })
-        .filter((item): item is ExecutionSaveError['validationDetails'][number] => Boolean(item));
-
-      if (validationDetails.length > 0) {
-        return {
-          message: 'One or more fields need attention before this execution can be saved.',
-          validationDetails,
-        };
-      }
-    }
-  }
-
-  return {
-    message: error instanceof Error ? error.message : 'Failed to update execution.',
-    validationDetails: [],
-  };
-};
 
 export const ExecutionDetailsPage = () => {
   const queryClient = useQueryClient();
@@ -85,7 +37,7 @@ export const ExecutionDetailsPage = () => {
   const { user, isAuthenticated, loading: authLoading, loginWithGithub } = useAuth();
   const [execution, setExecution] = useState<ExecutionOut | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<ExecutionSaveError | null>(null);
+  const [saveError, setSaveError] = useState<DetailSaveError | null>(null);
   const [paceExperimentId, setPaceExperimentId] = useState<string | null>(null);
   const [isResolvingPace, setIsResolvingPace] = useState(false);
   const [paceResolutionAttempted, setPaceResolutionAttempted] = useState(false);
@@ -163,7 +115,7 @@ export const ExecutionDetailsPage = () => {
       await history.reset();
       return true;
     } catch (saveErr) {
-      setSaveError(getUpdateError(saveErr));
+      setSaveError(getDetailSaveError(saveErr, 'execution'));
       return false;
     } finally {
       setIsSaving(false);

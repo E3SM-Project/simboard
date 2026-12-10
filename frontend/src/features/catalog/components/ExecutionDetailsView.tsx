@@ -37,20 +37,23 @@ import { ExecutionPathCard } from '@/features/catalog/components/ExecutionPathCa
 import { MarkdownEditorField } from '@/features/catalog/components/MarkdownEditorField';
 import { MetadataHistory } from '@/features/catalog/components/MetadataHistory';
 import { PerformanceSourceDirectory } from '@/features/catalog/components/PerformanceSourceDirectory';
+import type { DetailSaveError } from '@/features/catalog/detailSaveErrors';
 import {
   areResourceListsEqual,
-  createEmptyRowErrors,
   type EditableLinkRow,
-  type EditableResourceField,
   formatLinkKindLabel,
   getClientLinkRowErrors,
-  hasAnyResourceRowErrors,
-  mapLinkSaveValidationErrors,
   normalizeLinkRows,
   normalizeOptionalText,
-  type ResourceRowFieldErrors,
   toEditableLinkRows,
 } from '@/features/catalog/externalLinkEditing';
+import {
+  createEmptyRowErrors,
+  hasAnyResourceRowErrors,
+  mapExecutionResourceValidationErrors,
+  mergeRowFieldErrors,
+  type ResourceRowFieldErrors,
+} from '@/features/catalog/resourceEditing';
 import { repositoryBrowserUrl } from '@/lib/catalog/repository';
 import { caseDetailsPath } from '@/lib/catalog/urls';
 import { cn } from '@/lib/utils';
@@ -75,7 +78,7 @@ interface ExecutionDetailsViewProps {
   canEdit?: boolean;
   isAuthenticated?: boolean;
   isSaving?: boolean;
-  saveError?: ExecutionSaveError | null;
+  saveError?: DetailSaveError | null;
   backHref?: string;
   backLabel?: string;
   paceLink?: {
@@ -96,14 +99,6 @@ interface ExecutionDetailsViewProps {
   historyCanLoadMore?: boolean;
   onHistoryLoadMore?: () => void;
   onHistoryOpenChange?: (open: boolean) => void;
-}
-
-export interface ExecutionSaveError {
-  message: string;
-  validationDetails: Array<{
-    loc: Array<string | number>;
-    msg: string;
-  }>;
 }
 
 // -------------------- Small UI helpers --------------------
@@ -285,88 +280,6 @@ const getClientResourceRowErrors = (
     row.value.trim().length === 0 ? { value: 'Artifact URI is required.' } : {},
   ),
   links: getClientLinkRowErrors(linkRows),
-});
-
-const normalizeValidationLoc = (loc: Array<string | number>): Array<string | number> =>
-  loc[0] === 'body' ? loc.slice(1) : loc;
-
-const toEditableField = (field: string): EditableResourceField | null => {
-  if (field === 'url' || field === 'uri') {
-    return 'value';
-  }
-
-  if (field === 'kind' || field === 'label') {
-    return field;
-  }
-
-  return null;
-};
-
-const toValidationPathLabel = (loc: Array<string | number>): string => {
-  const normalizedLoc = normalizeValidationLoc(loc);
-  if (normalizedLoc.length === 0) {
-    return 'Validation error';
-  }
-
-  return normalizedLoc
-    .map((segment) => (typeof segment === 'number' ? `${segment + 1}` : segment))
-    .join(' > ');
-};
-
-const mapSaveValidationErrors = (
-  validationDetails: ExecutionSaveError['validationDetails'],
-  artifactCount: number,
-  linkCount: number,
-) => {
-  const linkMappings = mapLinkSaveValidationErrors(
-    validationDetails.filter((detail) => normalizeValidationLoc(detail.loc)[0] === 'links'),
-    linkCount,
-  );
-  const rowErrors: ResourceRowErrorsState = {
-    artifacts: createEmptyRowErrors(artifactCount),
-    links: linkMappings.rowErrors,
-  };
-  const unmappedMessages = [...linkMappings.unmappedMessages];
-
-  for (const detail of validationDetails) {
-    const loc = normalizeValidationLoc(detail.loc);
-    const [resourceName, rowIndex, fieldName] = loc;
-
-    if (
-      resourceName === 'artifacts' &&
-      typeof rowIndex === 'number' &&
-      rowIndex >= 0 &&
-      rowIndex < artifactCount &&
-      typeof fieldName === 'string'
-    ) {
-      const field = toEditableField(fieldName);
-      if (field) {
-        rowErrors.artifacts[rowIndex] = {
-          ...rowErrors.artifacts[rowIndex],
-          [field]: detail.msg,
-        };
-        continue;
-      }
-    }
-
-    if (resourceName !== 'links') {
-      unmappedMessages.push(`${toValidationPathLabel(detail.loc)}: ${detail.msg}`);
-    }
-  }
-
-  return {
-    rowErrors,
-    unmappedMessages,
-    hasMappedLinkValueError: linkMappings.hasMappedLinkValueError,
-  };
-};
-
-const mergeRowFieldErrors = (
-  primary: ResourceRowFieldErrors,
-  secondary: ResourceRowFieldErrors,
-): ResourceRowFieldErrors => ({
-  ...primary,
-  ...secondary,
 });
 
 const hasAnyRowErrors = (rowErrors: ResourceRowErrorsState): boolean =>
@@ -697,7 +610,7 @@ export const ExecutionDetailsView = ({
       return;
     }
 
-    const mappedErrors = mapSaveValidationErrors(
+    const mappedErrors = mapExecutionResourceValidationErrors(
       saveError.validationDetails,
       artifactRows.length,
       linkRows.length,

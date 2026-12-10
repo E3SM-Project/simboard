@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -72,19 +71,22 @@ import { ExecutionPicker } from '@/features/catalog/components/ExecutionPicker';
 import { MarkdownEditorField } from '@/features/catalog/components/MarkdownEditorField';
 import { MetadataHistory } from '@/features/catalog/components/MetadataHistory';
 import { PerformanceSourceDirectories } from '@/features/catalog/components/PerformanceSourceDirectory';
+import { type DetailSaveError, getDetailSaveError } from '@/features/catalog/detailSaveErrors';
 import {
   areResourceListsEqual,
-  createEmptyRowErrors,
   type EditableLinkRow,
   getClientLinkRowErrors,
-  hasAnyResourceRowErrors,
-  mapLinkSaveValidationErrors,
   normalizeLinkRows,
-  type ResourceRowFieldErrors,
   toEditableLinkRows,
-  type ValidationDetail,
 } from '@/features/catalog/externalLinkEditing';
 import { useMetadataHistory } from '@/features/catalog/hooks/useMetadataHistory';
+import {
+  createEmptyRowErrors,
+  hasAnyResourceRowErrors,
+  mapResourceValidationErrors,
+  mergeRowFieldErrors,
+  type ResourceRowFieldErrors,
+} from '@/features/catalog/resourceEditing';
 import { toast } from '@/hooks/use-toast';
 import {
   getExecutionDiscoveryContext,
@@ -149,11 +151,6 @@ type ExecutionViewMode = 'grouped' | 'flat';
 type EditableFormState = {
   [K in Exclude<CaseEditableField, 'simulationType'>]: string;
 } & { simulationType: CaseSimulationTypeValue };
-type CaseSaveError = {
-  message: string;
-  validationDetails: ValidationDetail[];
-};
-
 interface CaseDetailsLocationState {
   from?: string;
 }
@@ -217,51 +214,6 @@ const buildUpdatePayload = (
   return payload;
 };
 
-const getUpdateError = (error: unknown): CaseSaveError => {
-  if (axios.isAxiosError(error)) {
-    const detail = error.response?.data?.detail;
-
-    if (typeof detail === 'string') {
-      return {
-        message: detail,
-        validationDetails: [],
-      };
-    }
-
-    if (Array.isArray(detail)) {
-      const validationDetails = detail
-        .map((item) => {
-          const message = typeof item?.msg === 'string' ? item.msg : null;
-          const loc = Array.isArray(item?.loc)
-            ? item.loc.filter(
-                (part: unknown): part is string | number =>
-                  typeof part === 'string' || typeof part === 'number',
-              )
-            : [];
-
-          if (!message) return null;
-          return {
-            loc,
-            msg: message,
-          };
-        })
-        .filter((item): item is CaseSaveError['validationDetails'][number] => Boolean(item));
-
-      if (validationDetails.length > 0) {
-        return {
-          message: 'One or more fields need attention before this case can be saved.',
-          validationDetails,
-        };
-      }
-    }
-  }
-
-  return {
-    message: error instanceof Error ? error.message : 'Failed to update case.',
-    validationDetails: [],
-  };
-};
-
 const renderResourceLink = (link: ExternalLinkOut) => (
   <a
     key={link.id}
@@ -290,14 +242,6 @@ const renderResourceLink = (link: ExternalLinkOut) => (
     </div>
   </a>
 );
-
-const mergeRowFieldErrors = (
-  primary: ResourceRowFieldErrors,
-  secondary: ResourceRowFieldErrors,
-): ResourceRowFieldErrors => ({
-  ...primary,
-  ...secondary,
-});
 
 export const CaseDetailsPage = ({
   renderCompareSection,
@@ -362,7 +306,7 @@ export const CaseDetailsPage = ({
   const [linkRows, setLinkRows] = useState<EditableLinkRow[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<CaseSaveError | null>(null);
+  const [saveError, setSaveError] = useState<DetailSaveError | null>(null);
   const [editReason, setEditReason] = useState('');
   const [serverLinkRowErrors, setServerLinkRowErrors] = useState<ResourceRowFieldErrors[]>([]);
   const [saveSummaryMessage, setSaveSummaryMessage] = useState<string | null>(null);
@@ -514,7 +458,11 @@ export const CaseDetailsPage = ({
       return;
     }
 
-    const mappedErrors = mapLinkSaveValidationErrors(saveError.validationDetails, linkRows.length);
+    const mappedErrors = mapResourceValidationErrors(
+      saveError.validationDetails,
+      'links',
+      linkRows.length,
+    );
     setServerLinkRowErrors(mappedErrors.rowErrors);
 
     if (mappedErrors.unmappedMessages.length > 0) {
@@ -522,7 +470,7 @@ export const CaseDetailsPage = ({
       return;
     }
 
-    if (mappedErrors.hasMappedLinkValueError) {
+    if (mappedErrors.hasMappedValueError) {
       setSaveSummaryMessage('One or more links need a full URL including https://.');
       return;
     }
@@ -644,7 +592,7 @@ export const CaseDetailsPage = ({
       await invalidateCatalog(queryClient);
       await history.reset();
     } catch (saveErr) {
-      setSaveError(getUpdateError(saveErr));
+      setSaveError(getDetailSaveError(saveErr, 'case'));
     } finally {
       setIsSaving(false);
     }
