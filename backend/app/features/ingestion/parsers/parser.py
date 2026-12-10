@@ -193,8 +193,8 @@ def main_parser(
     -------
     tuple[list[ParsedExecution], int]
         Parsed executions in deterministic execution-directory order and the
-        count of skipped incomplete runs. Only directories that contain all
-        required metadata files and a timing-file LID are included.
+        count of skipped incomplete or invalid runs. Only directories with all
+        required metadata files, a timing-file LID, and a CASE_HASH are included.
     """
     archive_path = str(archive_path)
     output_dir = str(output_dir)
@@ -253,7 +253,7 @@ def main_parser(
     if validation_errors is not None:
         validation_errors.extend(parser_errors)
 
-    logger.info(f"Skipped {skipped_count} incomplete run(s) missing required files.")
+    logger.info(f"Skipped {skipped_count} incomplete or invalid run(s).")
 
     logger.info("Completed parsing all execution directories.")
 
@@ -264,8 +264,7 @@ def _process_execution_dir(
     exec_dir: str, *, strict_validation: bool
 ) -> tuple[ParsedExecution | None, list[dict[str, str]], int]:
     try:
-        metadata_files = _locate_metadata_files(exec_dir)
-        return _parse_all_files(exec_dir, metadata_files), [], 0
+        return _parse_execution_for_ingestion(exec_dir), [], 0
     except IncompleteArchiveError as exc:
         if strict_validation:
             return None, exc.errors, 0
@@ -288,6 +287,23 @@ def _process_execution_dir(
 
         logger.warning("Skipping incomplete run in '%s': %s", exec_dir, exc)
         return None, [_build_file_not_found_validation_error(exec_dir, exc)], 1
+
+
+def _parse_execution_for_ingestion(exec_dir: str) -> ParsedExecution:
+    parsed = _parse_all_files(exec_dir, _locate_metadata_files(exec_dir))
+    if not (parsed.case_hash or "").strip():
+        raise ArchiveValidationError(
+            [
+                {
+                    "code": "missing_required_value",
+                    "execution_dir": exec_dir,
+                    "field": "case_hash",
+                    "message": "CASE_HASH from env_case.xml is required for ingestion.",
+                }
+            ]
+        )
+
+    return parsed
 
 
 def _extract_archive(archive_path: str, output_dir: str) -> None:

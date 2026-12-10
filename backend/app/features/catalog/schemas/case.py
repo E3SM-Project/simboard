@@ -197,7 +197,7 @@ class CaseHashConfigurationOut(CamelOutBaseModel):
     """One hash's baseline; hashless executions each retain their own identity."""
 
     key: str
-    case_hash: str | None = None
+    case_hash: str
     execution_ids: list[str]
     configuration: dict[str, ConfigurationFieldOut]
     coverage: SimulationCoverageOut

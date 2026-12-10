@@ -20,8 +20,7 @@ from app.features.catalog.schemas.execution import ExecutionCreate
 from app.features.catalog.schemas.resources import ArtifactCreate
 from app.features.ingestion.parsers.parser import (
     ArchiveValidationError,
-    _locate_metadata_files,
-    _parse_all_files,
+    _parse_execution_for_ingestion,
     main_parser,
 )
 from app.features.ingestion.parsers.types import ParsedExecution
@@ -217,7 +216,7 @@ def ingest_archive(
 
 def validate_execution_directory(execution_dir: str) -> None:
     """Parse and validate ingestion metadata without database access or writes."""
-    parsed = _parse_all_files(execution_dir, _locate_metadata_files(execution_dir))
+    parsed = _parse_execution_for_ingestion(execution_dir)
     errors = [
         {
             "execution_dir": execution_dir,
@@ -376,10 +375,7 @@ def _get_known_case_hash(
     if case.id not in persisted_case_hash_cache:
         known_hash = (
             db.query(Execution.case_hash)
-            .filter(
-                Execution.case_id == case.id,
-                Execution.case_hash.is_not(None),
-            )
+            .filter(Execution.case_id == case.id)
             .order_by(Execution.created_at.asc())
             .limit(1)
             .scalar()

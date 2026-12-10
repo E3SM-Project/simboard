@@ -1202,6 +1202,7 @@ class TestGetIngestionStateEndpoint:
 
         db.add(
             Execution(
+                case_hash="test-case-hash",
                 case_id=case.id,
                 execution_id=execution_id,
                 compset_long_name="FHIST",
@@ -1321,6 +1322,7 @@ class TestGetIngestionStateEndpoint:
         db.flush()
         db.add(
             Execution(
+                case_hash="test-case-hash",
                 case_id=partial_case.id,
                 execution_id="100.1-1",
                 compset_long_name="FHIST",
@@ -1385,6 +1387,7 @@ class TestGetIngestionStateEndpoint:
         db.flush()
         db.add(
             Execution(
+                case_hash="test-case-hash",
                 case_id=case.id,
                 execution_id="legacy-100.1-1",
                 compset_long_name="FHIST",
@@ -1431,6 +1434,7 @@ class TestGetIngestionStateEndpoint:
         db.flush()
         db.add(
             Execution(
+                case_hash="test-case-hash",
                 case_id=case.id,
                 execution_id="legacy-upload-100.1-1",
                 compset_long_name="FHIST",
@@ -1483,6 +1487,7 @@ class TestGetIngestionStateEndpoint:
 
             db.add(
                 Execution(
+                    case_hash="test-case-hash",
                     case_id=case.id,
                     execution_id=f"legacy-{index}.1-1",
                     compset_long_name="FHIST",
@@ -1585,6 +1590,7 @@ class TestGetIngestionStateEndpoint:
         db.flush()
         db.add(
             Execution(
+                case_hash="test-case-hash",
                 case_id=blank_execution_case.id,
                 execution_id="",
                 compset_long_name="FHIST",
@@ -1669,6 +1675,7 @@ class TestIngestFromPathEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": "exec-summary-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -1734,6 +1741,7 @@ class TestIngestFromPathEndpoint:
                 {
                     "caseId": str(case1.id),
                     "executionId": "exec-errors-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -1749,6 +1757,7 @@ class TestIngestFromPathEndpoint:
                 {
                     "caseId": str(case2.id),
                     "executionId": "exec-errors-2",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -1821,6 +1830,7 @@ class TestIngestFromPathEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": "exec-audit-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -1963,6 +1973,7 @@ class TestIngestFromPathEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": f"exec-{machine_alias}",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -2016,6 +2027,7 @@ class TestIngestFromUploadEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": "exec-zip-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -2067,6 +2079,7 @@ class TestIngestFromUploadEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": "exec-targz-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -2143,6 +2156,7 @@ class TestIngestFromUploadEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": "exec-sha256-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -2201,6 +2215,7 @@ class TestIngestFromUploadEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": "exec-partial-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -2315,6 +2330,7 @@ class TestIngestFromUploadEndpoint:
         run_script_path = "/lcrc/group/e3sm/case_scripts/run_script_provenance/run.v3.LR.historical_0121.sh.20250306-102912"
         parsed_executions = [
             ParsedExecution(
+                case_hash="test-case-hash",
                 execution_dir="/tmp/uploaded/archive/case/1083010.260305-120010",
                 execution_id=execution_id,
                 case_name="v3.LR.historical_0121",
@@ -2401,6 +2417,7 @@ class TestIngestFromUploadEndpoint:
         execution_id = "1083011.260305-120011"
         parsed_executions = [
             ParsedExecution(
+                case_hash="test-case-hash",
                 execution_dir=str(tmp_path / "archive" / "case" / execution_id),
                 execution_id=execution_id,
                 case_name="v3.LR.historical_0121",
@@ -2534,6 +2551,7 @@ class TestIngestFromUploadEndpoint:
         payload = {"archive_path": str(archive_path), "machine_name": machine.name}
 
         parsed_execution = ParsedExecution(
+            case_hash="test-case-hash",
             execution_dir="/path/to/1081175.251218-200942",
             execution_id="1081175.251218-200942",
             case_name="orphan_case_endpoint",
@@ -2696,6 +2714,7 @@ class TestIngestFromUploadEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": "exec-artifacts-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -2751,6 +2770,7 @@ class TestIngestFromUploadEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": "exec-links-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -2833,6 +2853,7 @@ class TestIngestFromUploadEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": "exec-git-url-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -2891,6 +2912,7 @@ class TestIngestFromUploadEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": "exec-hpc-username-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -2941,6 +2963,7 @@ class TestIngestFromUploadEndpoint:
         execution_id = "1083012.260305-120012"
         parsed_executions = [
             ParsedExecution(
+                case_hash="test-case-hash",
                 execution_dir=str(tmp_path / "archive" / execution_id),
                 execution_id=execution_id,
                 case_name="request_fallback_case",
@@ -3022,6 +3045,7 @@ class TestIngestFromHpcUploadEndpoint:
                 {
                     "caseId": str(case.id),
                     "executionId": "exec-hpc-upload-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -3308,6 +3332,7 @@ class TestIngestFromHpcUploadEndpoint:
                 {
                     "caseId": str(first_case.id),
                     "executionId": "multi-1",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",
@@ -3321,6 +3346,7 @@ class TestIngestFromHpcUploadEndpoint:
                 {
                     "caseId": str(second_case.id),
                     "executionId": "multi-2",
+                    "caseHash": "test-case-hash",
                     "compsetLongName": "AQUAPLANET",
                     "compsetAlias": "QPC4",
                     "gridAlias": "f19_f19",

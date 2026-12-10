@@ -169,7 +169,11 @@ class TestMainParser:
         (execution_dir / f"run.{case_name}.729179.{lid}").write_text("run log")
 
         with self._mock_all_parsers(
-            parse_env_case={"case_name": case_name, "case_root": f" {case_root} "},
+            parse_env_case={
+                "case_name": case_name,
+                "case_root": f" {case_root} ",
+                "case_hash": "test-case-hash",
+            },
             parse_e3sm_timing={"execution_id": lid},
         ):
             results, skipped = parser.main_parser(tmp_path, tmp_path / "out")
@@ -272,7 +276,11 @@ class TestMainParser:
             (execution_dir / "CaseDocs" / name).touch()
         (execution_dir / f"run.case.729179.{lid}").write_text("run log")
         with self._mock_all_parsers(
-            parse_env_case={"case_name": "case", "case_root": "/remote/case_scripts"},
+            parse_env_case={
+                "case_name": "case",
+                "case_root": "/remote/case_scripts",
+                "case_hash": "test-case-hash",
+            },
             parse_e3sm_timing={"execution_id": lid},
         ):
             results, skipped = parser.main_parser(tmp_path, tmp_path / "out")
@@ -346,7 +354,10 @@ class TestMainParser:
         with gzip.open(casedocs / f"README.case.{version_base}.gz", "wt") as f:
             f.write("readme content")
         with gzip.open(casedocs / f"env_case.xml.{version_base}.gz", "wt") as f:
-            f.write('<config><entry id="CASE" value="test_case" /></config>')
+            f.write(
+                '<config><entry id="CASE" value="test_case" />'
+                '<entry id="CASE_HASH" value="test-case-hash" /></config>'
+            )
         with gzip.open(casedocs / f"env_build.xml.{version_base}.gz", "wt") as f:
             f.write('<config><entry id="COMPILER" value="gnu" /></config>')
 
@@ -397,6 +408,7 @@ class TestMainParser:
         defaults = {
             "parse_env_case": {
                 "case_name": "test_case",
+                "case_hash": "test-case-hash",
                 "campaign": "test",
                 "machine": "test",
             },
@@ -592,6 +604,40 @@ class TestMainParser:
         assert len(result) == 2
         assert skipped == 0
 
+    @pytest.mark.parametrize("entry", ["", '<entry id="CASE_HASH" value="   " />'])
+    def test_missing_case_hash_rejects_only_invalid_run_when_not_strict(
+        self, tmp_path: Path, entry: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setitem(
+            parser.FILE_SPECS["e3sm_timing"],
+            "parser",
+            lambda path: {
+                "execution_id": Path(path).parent.name,
+            },
+        )
+        valid = tmp_path / "1.0-0"
+        invalid = tmp_path / "2.0-0"
+        for execution_dir in (valid, invalid):
+            execution_dir.mkdir()
+            self._create_execution_metadata_files(execution_dir, "001.001")
+        xml = next(invalid.rglob("env_case.xml.*.gz"))
+        with gzip.open(xml, "wt") as stream:
+            stream.write(
+                f'<config><entry id="CASE" value="test_case" />{entry}</config>'
+            )
+
+        with pytest.raises(parser.ArchiveValidationError) as exc:
+            parser.main_parser(tmp_path, tmp_path, strict_validation=True)
+        assert [error["field"] for error in exc.value.errors] == ["case_hash"]
+
+        errors: list[dict[str, str]] = []
+        parsed, skipped = parser.main_parser(
+            tmp_path, tmp_path, validation_errors=errors
+        )
+        assert [execution.case_hash for execution in parsed] == ["test-case-hash"]
+        assert skipped == 1
+        assert errors == exc.value.errors
+
     def test_with_nested_executions(self, tmp_path: Path) -> None:
         archive_base = tmp_path / "archive_extract"
         execution_dir = archive_base / "parent" / "1.0-0"
@@ -668,7 +714,10 @@ class TestMainParser:
         with gzip.open(casedocs / "README.case.001.gz", "wt") as f:
             f.write("readme")
         with gzip.open(casedocs / "env_case.xml.001.gz", "wt") as f:
-            f.write('<config><entry id="CASE" value="test_case" /></config>')
+            f.write(
+                '<config><entry id="CASE" value="test_case" />'
+                '<entry id="CASE_HASH" value="test-case-hash" /></config>'
+            )
         with gzip.open(casedocs / "env_build.xml.001.gz", "wt") as f:
             f.write('<config><entry id="COMPILER" value="gnu" /></config>')
         with gzip.open(casedocs / "env_run.xml.001.gz", "wt") as f:

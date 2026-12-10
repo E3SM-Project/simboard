@@ -259,6 +259,12 @@ Follow the runbook's [release verification](nersc-spin-runbook.md#verify-the-rel
 
 Database migrations are executed by a backend Deployment initContainer during rollout, not on backend app startup.
 
+Before deploying the required execution `CASE_HASH` migration (#215):
+
+1. Audit each target database for `executions.case_hash IS NULL OR case_hash !~ '[^[:space:]]'`. Sample staging, historical archive, and Chrysalis v3 inputs for missing hashes.
+2. Back up any affected database and restore hashes only from the matching execution's `env_case.xml`. Do not copy a neighboring run's hash. Block rollout if required records cannot be repaired. Dev-only removal requires explicit authorization and reconciliation of processed IDs and archive checkpoints before reingestion.
+3. Pause old catalog writers and repeat the audit before migrating. Deploy the backend, scanner clients, and frontend together; manual API clients must now send `caseHash`. Resume ingestion after verifying valid submissions and hash-scoped grouping.
+
 ### Runtime Behavior
 
 - Backend container starts the API directly and does not run migrations at startup.
