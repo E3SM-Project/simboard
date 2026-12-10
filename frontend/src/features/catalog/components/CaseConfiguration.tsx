@@ -24,7 +24,6 @@ import { CopyValueButton } from '@/features/catalog/components/CopyValueButton';
 import { executionDetailsPath, type ReadableCaseIdentity } from '@/lib/catalog/urls';
 import type {
   CaseDetailOut,
-  CaseHashConfigurationOut,
   ConfigurationFieldOut,
   ConfigurationObservationOut,
   SimulationDurationOut,
@@ -152,9 +151,9 @@ export const CaseConfigurationDetails = ({
                 >
                   <span
                     className="font-mono text-xs font-semibold text-foreground"
-                    title={groupLabel(group)}
+                    title={group.caseHash}
                   >
-                    {group.caseHash ? formatCaseHashLabel(group.caseHash) : groupLabel(group)}
+                    {formatCaseHashLabel(group.caseHash)}
                   </span>
                   {group === reference ? (
                     <span className="ml-2 text-xs font-medium">Reference</span>
@@ -346,9 +345,7 @@ const SharedConfigurationValue = ({
             {changingGroups.flatMap((group) =>
               group.configuration[field].differences.map((observation) => (
                 <li key={`${group.key}:${observation.executionUuid}`}>
-                  <span className="font-mono">
-                    {group.caseHash ? formatCaseHashLabel(group.caseHash) : groupLabel(group)}
-                  </span>
+                  <span className="font-mono">{formatCaseHashLabel(group.caseHash)}</span>
                   <Observation observation={observation} identity={identity} />
                 </li>
               )),
@@ -414,9 +411,6 @@ const sharedSource = (record: CaseDetailOut, field: string) =>
   record.configurationGroups?.find((group) => group.configuration[field]?.source)?.configuration[
     field
   ]?.source;
-
-const groupLabel = (group: CaseHashConfigurationOut) =>
-  group.caseHash ?? `Missing Case Hash: ${group.executionIds[0]}`;
 
 const ConfigurationValue = ({
   field,

@@ -7,7 +7,6 @@ export interface ExecutionCandidate {
 }
 
 export const MAX_CASE_EXECUTIONS = 5;
-export const MISSING_CASE_HASH_LABEL = 'Missing Case Hash';
 
 export const EXECUTION_METADATA_FIELDS = [
   ['machineName', 'Machine'],
@@ -49,8 +48,7 @@ export const formatRunDateRange = (startDate?: string | null, endDate?: string |
   return start === end ? start : `${start} → ${end}`;
 };
 
-export const formatCaseHashLabel = (caseHash: string | null, maxLength = 18) => {
-  if (!caseHash) return MISSING_CASE_HASH_LABEL;
+export const formatCaseHashLabel = (caseHash: string, maxLength = 18) => {
   if (caseHash.length <= maxLength) return caseHash;
   const leadingChars = Math.max(6, Math.floor((maxLength - 1) / 2));
   const trailingChars = Math.max(4, maxLength - leadingChars - 1);
@@ -73,13 +71,7 @@ export const getExecutionSummary = (
       ? [`Run: ${formatRunDateRange(details.runStartDate, details.runEndDate)}`]
       : []),
     ...(metadata ? [metadata] : []),
-    ...(showCaseHash
-      ? [
-          summary.caseHash
-            ? `Hash: ${formatCaseHashLabel(summary.caseHash)}`
-            : MISSING_CASE_HASH_LABEL,
-        ]
-      : []),
+    ...(showCaseHash ? [`Hash: ${formatCaseHashLabel(summary.caseHash)}`] : []),
   ].join(' · ');
 
   return {
@@ -119,7 +111,7 @@ export const matchesExecutionSearch = (
     summary.executionId,
     summary.simulationPeriod,
     summary.context,
-    candidate.summary.caseHash ?? MISSING_CASE_HASH_LABEL,
+    candidate.summary.caseHash,
     formatRunDateRange(candidate.details?.runStartDate, candidate.details?.runEndDate),
     ...metadata,
   ]
