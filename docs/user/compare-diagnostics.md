@@ -16,6 +16,13 @@ To compare execution metadata instead, [use the Cases catalog](index.md#find-and
 
 ## From case pages
 
+A case with E3SM Diags output shows a **Quick Look** under its Case Metadata:
+annual-mean maps of precipitation, surface air temperature, cloud forcing, and
+sea level pressure, followed by the CMIP6 comparison figures where the set has
+them. The plots come from one set, named under the heading: a
+model-vs-observations set if the case has one, otherwise a model-vs-model set.
+**All diagnostics** jumps to the case's full list.
+
 On a case page, find the **Diagnostics** card and choose **Add** on a set. Sets
 are grouped by time range. Filter by **Tool** or **Analysis** to find compatible
 sets. The counts reflect the other active filter; unavailable options are

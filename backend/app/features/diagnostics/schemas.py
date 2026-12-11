@@ -37,6 +37,46 @@ class CaseDiagnosticsOut(CamelOutBaseModel):
     sources: list[DiagnosticsSourceOut]
 
 
+class PanelOut(CamelOutBaseModel):
+    """A window onto one panel of a composite image, in image pixels."""
+
+    width: int
+    height: int
+    top: int
+    left: int
+
+
+class HighlightOut(CamelOutBaseModel):
+    """One plot of a case's quick look."""
+
+    key: str
+    title: str
+    path: str = Field(description="Image path, relative to imageBaseUrl.")
+    variable: str | None = None
+    reference: str | None = None
+    season: str | None = None
+    region: str | None = None
+    composite: bool = Field(
+        True,
+        description="A test/reference/difference stack that ``panels`` can "
+        "crop; false for a single summary figure.",
+    )
+
+
+class CaseHighlightsOut(CamelOutBaseModel):
+    """A short default set of plots from one of the case's E3SM Diags runs."""
+
+    case_id: UUID
+    # The run the plots come from; null when the case has none to show.
+    run: DiagnosticsRunOut | None = None
+    image_base_url: str | None = None
+    image_width: int | None = None
+    panels: dict[str, PanelOut] = {}
+    plots: list[HighlightOut] = []
+    partial: bool = False
+    error: str | None = None
+
+
 class CompareRunIn(CamelInBaseModel):
     url: str = Field(min_length=1)
     label: str = ""
@@ -61,15 +101,6 @@ class CompareRunOut(CamelOutBaseModel):
     image_base_url: str
     partial: bool = False
     error: str | None = None
-
-
-class PanelOut(CamelOutBaseModel):
-    """A window onto one panel of a composite image, in image pixels."""
-
-    width: int
-    height: int
-    top: int
-    left: int
 
 
 class ComparedPlotOut(CamelOutBaseModel):

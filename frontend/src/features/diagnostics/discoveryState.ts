@@ -101,6 +101,16 @@ export const diagnosticIdentifier = (
   }
 };
 
+/** Which run a case's quick look was taken from: kind, years, and identifier. */
+export const highlightSource = (run: DiagnosticsRunOut): string =>
+  [
+    RUN_GROUPS.find((group) => group.key === runGroup(run))?.title,
+    diagnosticClimatologyPeriod(run),
+    diagnosticIdentifier(run),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 const _period = (start: number | null, end: number | null): string =>
   start != null && end != null
     ? `${String(start).padStart(4, '0')}–${String(end).padStart(4, '0')}`

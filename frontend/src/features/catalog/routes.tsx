@@ -13,6 +13,7 @@ interface CatalogRoutesProps {
     directories: { url: string; label: string | null }[];
   }) => ReactNode;
   renderDiagnosticsResource?: (options: { caseId: string; url: string }) => ReactNode;
+  renderCaseQuickLook?: (options: { caseId: string }) => ReactNode;
   selectedCaseExecutionIdsByCase: Record<string, string[]>;
   setSelectedCaseExecutionIdsForCase: (caseId: string, ids: string[]) => void;
 }
@@ -21,6 +22,7 @@ export const catalogRoutes = ({
   renderCaseCompareSection,
   renderCaseDiagnostics,
   renderDiagnosticsResource,
+  renderCaseQuickLook,
   selectedCaseExecutionIdsByCase,
   setSelectedCaseExecutionIdsForCase,
 }: CatalogRoutesProps): RouteObject[] => [
@@ -35,6 +37,7 @@ export const catalogRoutes = ({
         renderCompareSection={renderCaseCompareSection}
         renderDiagnostics={renderCaseDiagnostics}
         renderDiagnosticsResource={renderDiagnosticsResource}
+        renderQuickLook={renderCaseQuickLook}
         selectedCaseExecutionIdsByCase={selectedCaseExecutionIdsByCase}
         setSelectedCaseExecutionIdsForCase={setSelectedCaseExecutionIdsForCase}
       />

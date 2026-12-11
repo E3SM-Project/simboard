@@ -11,6 +11,7 @@ Image names follow ``<reference>-<VARIABLE>[-<level>]-<SEASON>-<region>.png``.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, wait
 from html.parser import HTMLParser
 from typing import NamedTuple
@@ -118,13 +119,23 @@ def parse_filename(filename: str) -> tuple[str, str | None, str | None]:
     return stem, None, None
 
 
-def plot_from_path(set_name: str, path: str) -> Plot | None:
-    """A ``Plot`` for ``<set>/<reference dir>/<file>.png``, or ``None``."""
+def plot_from_path(
+    set_name: str, path: str, *, by_reference: bool = False
+) -> Plot | None:
+    """A ``Plot`` for ``<set>/<reference dir>/<file>.png``, or ``None``.
+
+    A reference directory can hold a slash (``Cloud SSM/I``), which publishes
+    its images one level deeper. Only images named like E3SM Diags plots are
+    read from there. ``by_reference`` names the plot after the reference its
+    file is prefixed with, for a directory that holds more than one.
+    """
     parts = path.split("/")
-    if len(parts) != 3 or parts[0] != set_name:
+    if len(parts) < 3 or parts[0] != set_name:
         return None
-    _, directory, filename = parts
+    directory, filename = "/".join(parts[1:-1]), parts[-1]
     variable, season, region = parse_filename(filename)
+    if len(parts) > 3 and not season and not filename.endswith("-Annual-Cycle.png"):
+        return None
 
     if season:
         identity = f"{variable}-{season}-{region}"
@@ -135,14 +146,18 @@ def plot_from_path(set_name: str, path: str) -> Plot | None:
 
     # Model-vs-model images all live in one directory and are prefixed with
     # the reference case, which differs between runs: keep it out of the key.
-    reference = directory
-    if directory in _MODEL_VS_MODEL and (marker := filename.find(f"-{variable}-")) > 0:
-        reference = filename[:marker]
+    reference, row = directory, variable
+    if (marker := filename.find(f"-{variable}-")) > 0:
+        if directory in _MODEL_VS_MODEL:
+            reference = filename[:marker]
+        elif by_reference:
+            reference = filename[:marker]
+            identity, row = f"{reference}-{identity}", f"{reference}-{variable}"
 
     return Plot(
         key=f"{set_name}/{directory}/{identity}",
         path=path,
-        group=f"{set_name}/{directory}/{variable}",
+        group=f"{set_name}/{directory}/{row}",
         title=variable,
         reference=reference,
         season=season,
@@ -194,14 +209,23 @@ def parse_viewer_index(html: str) -> dict[str, str]:
 
 
 def parse_set_page(html: str, set_name: str) -> list[Plot]:
-    """The set's plots in page order, once each."""
+    """The set's plots in page order, once each.
+
+    One directory can hold a variable against two references (``AOD_550`` has
+    MACv2 and MERRA2_Aerosols). Their plots would share a key, so those rows
+    are named by reference instead.
+    """
     parser = _PreviewParser()
     parser.feed(html)
+    paths = dict.fromkeys(unquote(preview).lstrip("./") for preview in parser.previews)
+    found = [plot for path in paths if (plot := plot_from_path(set_name, path))]
+    keys = Counter(plot.key for plot in found)
+    shared = {plot.group for plot in found if keys[plot.key] > 1}
     plots: dict[str, Plot] = {}
-    for preview in parser.previews:
-        plot = plot_from_path(set_name, unquote(preview).lstrip("./"))
-        if plot:
-            plots.setdefault(plot.key, plot)
+    for plot in found:
+        if plot.group in shared:
+            plot = plot_from_path(set_name, plot.path, by_reference=True) or plot
+        plots.setdefault(plot.key, plot)
     return list(plots.values())
 
 
