@@ -85,6 +85,16 @@ def test_annual_cycle_and_unparsed_names_keep_a_stable_key():
     assert qbo and qbo.key == "qbo/QBO-ERA-Interim/qbo_diags.png"
 
 
+def test_reference_directory_with_a_slash_is_read():
+    path = "lat_lon/Cloud SSM/I/SSMI-TGCLDLWP_OCN-ANN-global.png"
+    plot = plot_from_path("lat_lon", path)
+    assert plot and plot.path == path
+    assert plot.key == "lat_lon/Cloud SSM/I/TGCLDLWP_OCN-ANN-global"
+    assert plot.group == "lat_lon/Cloud SSM/I/TGCLDLWP_OCN"
+    assert (plot.title, plot.reference) == ("TGCLDLWP_OCN", "Cloud SSM/I")
+    assert plot_from_path("lat_lon", "lat_lon/A/B/too-deep.png") is None
+
+
 def test_viewer_index_lists_sets_with_titles():
     sets = parse_viewer_index(fixture("viewer_index"))
     assert sets["lat_lon"] == "Latitude-Longitude contour maps"

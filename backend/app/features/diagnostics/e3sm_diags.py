@@ -119,12 +119,19 @@ def parse_filename(filename: str) -> tuple[str, str | None, str | None]:
 
 
 def plot_from_path(set_name: str, path: str) -> Plot | None:
-    """A ``Plot`` for ``<set>/<reference dir>/<file>.png``, or ``None``."""
+    """A ``Plot`` for ``<set>/<reference dir>/<file>.png``, or ``None``.
+
+    A reference directory can hold a slash (``Cloud SSM/I``), which publishes
+    its images one level deeper. Only images named like E3SM Diags plots are
+    read from there.
+    """
     parts = path.split("/")
-    if len(parts) != 3 or parts[0] != set_name:
+    if len(parts) < 3 or parts[0] != set_name:
         return None
-    _, directory, filename = parts
+    directory, filename = "/".join(parts[1:-1]), parts[-1]
     variable, season, region = parse_filename(filename)
+    if len(parts) > 3 and not season and not filename.endswith("-Annual-Cycle.png"):
+        return None
 
     if season:
         identity = f"{variable}-{season}-{region}"
