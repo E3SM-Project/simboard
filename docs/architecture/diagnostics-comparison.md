@@ -39,6 +39,8 @@ Pasted run URL ────────────┴→ Read catalogs → Matc
   model-vs-model reference prefix.
 - When one E3SM Diags reference directory holds a variable against two
   references, the key and group also carry the reference, so both are shown.
+  A run that published only one of them is renamed to match for the
+  comparison (`compare.aligned`), so that reference still lines up.
 - `Plot.group` keeps a variable's seasons and regions together.
 - The response includes published image paths for the selected set. For
   supported E3SM Diags composites, it also includes crop coordinates for the

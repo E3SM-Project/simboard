@@ -8,8 +8,13 @@ import pytest
 
 from app.api.version import API_BASE
 from app.features.diagnostics import catalog as catalog_module
-from app.features.diagnostics.compare import group_plots, panels, shared_sets
-from app.features.diagnostics.e3sm_diags import plot_from_path
+from app.features.diagnostics.compare import (
+    aligned,
+    group_plots,
+    panels,
+    shared_sets,
+)
+from app.features.diagnostics.e3sm_diags import parse_set_page, plot_from_path
 from app.features.diagnostics.plots import Catalog, Plot, PlotSet
 
 LCRC = "https://web.lcrc.anl.gov/public/e3sm/diagnostic_output"
@@ -67,6 +72,48 @@ class TestSharedSets:
         assert shared_sets([run(HIST, error="x")]) == []
 
 
+class TestAligned:
+    MACV2 = "lat_lon/AOD_550/MACv2-AODVIS-ANN-global.png"
+    MERRA2 = "lat_lon/AOD_550/MERRA2_Aerosols-AODVIS-ANN-global.png"
+    GPCP = "lat_lon/GPCP/GPCP-PRECT-ANN-global.png"
+
+    def both(self, url: str) -> Catalog:
+        html = "".join(
+            f'<a data-preview="../../{path}">x</a>'
+            for path in (self.MACV2, self.MERRA2, self.GPCP)
+        )
+        plots = tuple(parse_set_page(html, "lat_lon"))
+        return run(url, PlotSet("lat_lon", "Lat_Lon", plots))
+
+    @pytest.mark.parametrize("lone", [MACV2, MERRA2])
+    @pytest.mark.parametrize("lone_first", [True, False])
+    def test_a_lone_reference_lines_up_with_a_run_that_has_two(self, lone, lone_first):
+        one = run(PICTL, e3sm([lone, self.GPCP]))
+        catalogs = [one, self.both(HIST)] if lone_first else [self.both(HIST), one]
+
+        (shared,) = shared_sets(aligned(catalogs))
+        reference = lone.split("/")[-1].split("-AODVIS")[0]
+        assert {p.key for p in shared.plots} == {
+            f"lat_lon/AOD_550/{reference}-AODVIS-ANN-global",
+            "lat_lon/GPCP/PRECT-ANN-global",
+        }
+        assert shared.missing == 1
+        (aod,) = [g for g in group_plots(shared.plots) if g.title == "AODVIS"]
+        assert aod.reference == reference
+
+    def test_runs_with_one_reference_each_keep_the_directory_name(self):
+        catalogs = [run(HIST, e3sm([self.MACV2])), run(PICTL, e3sm([self.MACV2]))]
+        assert aligned(catalogs) == catalogs
+        (shared,) = shared_sets(aligned(catalogs))
+        assert [p.key for p in shared.plots] == ["lat_lon/AOD_550/AODVIS-ANN-global"]
+
+    def test_unreadable_and_other_tools_are_left_alone(self):
+        broken = run(PICTL, error="catalog_unavailable")
+        mpas = Catalog(PICTL, "mpas_analysis", PICTL, (e3sm([self.MACV2]),))
+        catalogs = [self.both(HIST), broken, mpas]
+        assert aligned(catalogs) == catalogs
+
+
 def test_groups_order_seasons_and_keep_regions_in_page_order():
     (shared,) = shared_sets([run(HIST, e3sm(LAT_LON))])
     groups = group_plots(shared.plots)
@@ -121,6 +168,21 @@ class TestCompareEndpoint:
         (plot,) = group["plots"]
         assert plot["paths"] == [mvm_a, mvm_b]
         assert plot["references"] == ["v3.LR.piControl", "v3.LR.amip"]
+
+    def test_a_lone_reference_is_compared_with_a_run_that_has_two(self, client):
+        macv2 = "lat_lon/AOD_550/MACv2-AODVIS-ANN-global.png"
+        merra2 = "lat_lon/AOD_550/MERRA2_Aerosols-AODVIS-ANN-global.png"
+        html = f'<a data-preview="{macv2}">a</a><a data-preview="{merra2}">b</a>'
+        both = PlotSet("lat_lon", "Lat_Lon", tuple(parse_set_page(html, "lat_lon")))
+        catalogs = {HIST: run(HIST, e3sm([macv2])), PICTL: run(PICTL, both)}
+        body = self._post(
+            client, catalogs, {"runs": [{"url": HIST}, {"url": PICTL}]}
+        ).json()
+
+        assert body["sets"][0]["plotCount"] == 1 and body["sets"][0]["missing"] == 1
+        (group,) = body["set"]["groups"]
+        assert group["reference"] == "MACv2"
+        assert group["plots"][0]["paths"] == [macv2, macv2]
 
     def test_details_the_requested_set(self, client):
         polar = e3sm(["polar/X/X-PRECT-ANN-polar_N.png"])

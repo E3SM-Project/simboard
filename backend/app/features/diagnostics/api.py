@@ -119,6 +119,7 @@ def compare_runs(payload: CompareRequest):
             pool.map(lambda run: read_catalog_cached(run.url, run.label), payload.runs)
         )
 
+    catalogs = compare.aligned(catalogs)
     shared = compare.shared_sets(catalogs)
     active = next(
         (s for s in shared if s.name == payload.set), shared[0] if shared else None
