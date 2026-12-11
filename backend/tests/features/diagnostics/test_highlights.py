@@ -348,6 +348,30 @@ class TestCaseDiagnosticsHighlightsEndpoint:
             "composite": True,
         }
         assert body["plots"][2]["composite"] is False
+        assert body["partial"] is False
+
+    def test_a_partly_read_archive_marks_the_quick_look_partial(
+        self, client, db: Session
+    ):
+        case = _case(db, [(ExternalLinkKind.DIAGNOSTIC, ROOT)])
+        runs = (run("atm_monthly_180x360_aave", "model_vs_obs", 1985, 2014),)
+        fetch, _ = site(
+            {f"{VIEWER}lat_lon/index.html": LAT_LON, f"{VIEWER}cmip6/index.html": CMIP6}
+        )
+        with (
+            patch(
+                "app.features.diagnostics.api.discover_runs_cached",
+                lambda root: Discovery(root, runs, partial=True),
+            ),
+            patch(
+                "app.features.diagnostics.api.read_highlights_cached",
+                lambda url, case_name: read_highlights(url, fetch, case_name),
+            ),
+        ):
+            body = client.get(self.URL.format(case.id)).json()
+
+        assert body["run"]["url"] == VIEWER and body["plots"]
+        assert body["partial"] is True and body["error"] is None
 
     def test_an_unreadable_archive_is_an_error_not_an_empty_case(
         self, client, db: Session

@@ -67,6 +67,7 @@ def get_case_diagnostics_highlights(
 
     The run is chosen by ``highlights.default_run``. ``run`` is null when the
     case has no E3SM Diags run; ``error`` says the archive could not be read.
+    ``partial`` says the archive or the run's pages were read only in part.
     """
     case = _case(db, case_id)
     runs = []
@@ -96,7 +97,8 @@ def get_case_diagnostics_highlights(
                 for view, box in compare.panels(run.tool, HEADLINE_SET).items()
             },
             "plots": list(quick_look.plots),
-            "partial": quick_look.partial,
+            # An archive read in part may hold a better run than the one picked.
+            "partial": quick_look.partial or unread,
             "error": quick_look.error,
         }
     )
