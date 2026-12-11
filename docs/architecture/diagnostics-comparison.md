@@ -55,6 +55,9 @@ Pasted run URL ────────────┴→ Read catalogs → Matc
 - `highlights.py` picks the run (`default_run`) and the plots
   (`HEADLINE_VARIABLES`, then the CMIP6 summary figures). The set is the same
   for every case and is not yet configurable per case or group.
+- The run is a model-vs-observations one when the case has any, otherwise a
+  model-vs-model one. `partial` is set when the archive listing or the run's
+  pages were read only in part, since a better run may not have been found.
 - A quick look reads two viewer pages of one run at the same time, not the
   run's whole catalog, and is cached and shared between concurrent requests
   like a catalog.
