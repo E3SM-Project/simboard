@@ -133,6 +133,46 @@ def test_set_page_decodes_and_skips_what_does_not_belong():
     ]
 
 
+def test_set_page_keeps_two_references_in_one_directory_apart():
+    html = """
+    <a data-preview="../../lat_lon/AOD_550/MACv2-AODVIS-ANN-global.png">a</a>
+    <a data-preview="../../lat_lon/AOD_550/MACv2-AODVIS-DJF-global.png">b</a>
+    <a data-preview="../../lat_lon/AOD_550/MERRA2_Aerosols-AODVIS-ANN-global.png">c</a>
+    <a data-preview="../../lat_lon/GPCP_v3.2/GPCP_v3.2-PRECT-ANN-global.png">d</a>
+    """
+    plots = parse_set_page(html, "lat_lon")
+
+    assert [(p.key, p.group, p.reference) for p in plots] == [
+        (
+            "lat_lon/AOD_550/MACv2-AODVIS-ANN-global",
+            "lat_lon/AOD_550/MACv2-AODVIS",
+            "MACv2",
+        ),
+        # Not shared itself, but in the same row as a plot that is.
+        (
+            "lat_lon/AOD_550/MACv2-AODVIS-DJF-global",
+            "lat_lon/AOD_550/MACv2-AODVIS",
+            "MACv2",
+        ),
+        (
+            "lat_lon/AOD_550/MERRA2_Aerosols-AODVIS-ANN-global",
+            "lat_lon/AOD_550/MERRA2_Aerosols-AODVIS",
+            "MERRA2_Aerosols",
+        ),
+        ("lat_lon/GPCP_v3.2/PRECT-ANN-global", "lat_lon/GPCP_v3.2/PRECT", "GPCP_v3.2"),
+    ]
+    assert {p.title for p in plots[:3]} == {"AODVIS"}
+
+
+def test_set_page_names_a_lone_reference_by_its_directory():
+    html = '<a data-preview="../../lat_lon/AOD_550/MACv2-AODVIS-ANN-global.png">a</a>'
+    (plot,) = parse_set_page(html, "lat_lon")
+    assert (plot.key, plot.reference) == (
+        "lat_lon/AOD_550/AODVIS-ANN-global",
+        "AOD_550",
+    )
+
+
 @pytest.mark.parametrize(
     "url", [VIEWER, VIEWER.rstrip("/"), VIEWER + "index.html", f" {VIEWER} "]
 )

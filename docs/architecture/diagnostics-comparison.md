@@ -37,6 +37,8 @@ Pasted run URL ────────────┴→ Read catalogs → Matc
   with no comparable plots leaves nothing shared.
 - `Plot.key` matches plots even when filenames differ by run name, year, or
   model-vs-model reference prefix.
+- When one E3SM Diags reference directory holds a variable against two
+  references, the key and group also carry the reference, so both are shown.
 - `Plot.group` keeps a variable's seasons and regions together.
 - The response includes published image paths for the selected set. For
   supported E3SM Diags composites, it also includes crop coordinates for the
