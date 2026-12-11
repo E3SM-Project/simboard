@@ -43,28 +43,18 @@ export const CaseQuickLook = ({ caseId }: { caseId: string }) => {
               {data?.run ? highlightSource(data.run) : 'Headline plots from E3SM Diags'}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link
-                to={{
-                  pathname: location.pathname,
-                  search: location.search,
-                  hash: `#${diagnosticsId(caseId)}`,
-                }}
-                state={location.state}
-              >
-                All diagnostics
-              </Link>
-            </Button>
-            {data?.run ? (
-              <Button asChild variant="outline" size="sm">
-                <a href={data.run.url} target="_blank" rel="noreferrer">
-                  E3SM Diags viewer
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                </a>
-              </Button>
-            ) : null}
-          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link
+              to={{
+                pathname: location.pathname,
+                search: location.search,
+                hash: `#${diagnosticsId(caseId)}`,
+              }}
+              state={location.state}
+            >
+              All diagnostics
+            </Link>
+          </Button>
         </div>
 
         {query.isLoading ? (

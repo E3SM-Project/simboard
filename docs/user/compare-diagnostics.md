@@ -20,8 +20,7 @@ A case with E3SM Diags output shows a **Quick Look** under its Case Metadata:
 annual-mean maps of precipitation, surface air temperature, cloud forcing, and
 sea level pressure against observations, followed by the CMIP6 comparison
 figures. The plots come from one model-vs-observations set, named under the
-heading. **All diagnostics** jumps to the case's full list and **E3SM Diags
-viewer** opens the original output.
+heading. **All diagnostics** jumps to the case's full list.
 
 On a case page, find the **Diagnostics** card and choose **Add** on a set. Sets
 are grouped by time range. Filter by **Tool** or **Analysis** to find compatible

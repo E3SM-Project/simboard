@@ -2495,6 +2495,10 @@ async function checkQuickLook() {
       'Quick look names the run its plots come from',
     );
     check(
+      !card()!.querySelector('a[href$="/viewer/"]'),
+      'Quick look does not link out to the E3SM Diags viewer',
+    );
+    check(
       [...card()!.querySelectorAll('figcaption')]
         .map((caption) => caption.textContent)
         .join('|') === 'Model|Reference · GPCP_v3.2|Model − reference',
