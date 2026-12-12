@@ -249,11 +249,11 @@ Check the [Actions tab](https://github.com/E3SM-Project/simboard/actions) and co
 
 ### Step 4: Deploy to Production
 
-Pin the released backend and frontend image tags in the production values and follow the [Spin Helm deployment workflow](nersc-spin-runbook.md#helm-deployment). Do not edit Helm-managed workloads in Rancher. For backend releases, see [Database Migrations](#database-migrations).
+Pin the released backend and frontend image tags in the production values. Follow the [upgrade procedure](nersc-spin-runbook.md#upgrade-an-existing-release) for the Helm release, or the [fresh install procedure](nersc-spin-runbook.md#helm-deployment) only if there is no existing SimBoard deployment. Do not edit Helm-managed workloads in Rancher. For backend releases, see [Database Migrations](#database-migrations).
 
 ### Step 5: Verify Production
 
-Follow the runbook's [release verification](nersc-spin-runbook.md#verify-the-release), including the migration logs, readiness, and both public HTTPS health endpoints.
+Follow the runbook's [release verification](nersc-spin-runbook.md#3-install-and-verify), including the migration logs, readiness, and both public HTTPS health endpoints.
 
 ## Database Migrations
 
