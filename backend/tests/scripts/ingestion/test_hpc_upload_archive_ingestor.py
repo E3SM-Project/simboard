@@ -229,7 +229,11 @@ def test_parser_accepts_delta_archive_with_required_metadata(
     (case_dir / "101.1-1").mkdir()
 
     parsed_values = {
-        "case_docs_env_case": {"case_name": "case_a", "machine": "pm"},
+        "case_docs_env_case": {
+            "case_name": "case_a",
+            "machine": "pm",
+            "case_hash": "test-case-hash",
+        },
         "case_docs_env_build": {"compiler": "gnu"},
         "case_docs_env_run": {"simulation_start_date": "2025-01-01"},
         "readme_case": {},

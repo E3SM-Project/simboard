@@ -52,6 +52,7 @@ def test_year_zero_dates_survive_create_storage_and_catalog_reads(
         json={
             "caseId": str(case.id),
             "executionId": "year-zero-execution",
+            "caseHash": "year-zero-hash",
             "compsetLongName": "AQUAPLANET",
             "compsetAlias": "QPC4",
             "gridAlias": "f19_f19",
@@ -88,6 +89,7 @@ def test_component_long_name_and_null_alias_round_trip(client, db):
         json={
             "caseId": str(case.id),
             "executionId": "component-round-trip",
+            "caseHash": "component-hash",
             "compsetLongName": long_name,
             "gridAlias": "ne30",
             "gridLongName": "ne30",
@@ -243,9 +245,21 @@ class TestCreateExecution:
             ],
         }
 
-        res = client.post(f"{API_BASE}/executions", json=payload)
+        invalid_payloads = [
+            payload,
+            *({**payload, "caseHash": value} for value in (None, "", " \t", "a" * 65)),
+        ]
+        for invalid_payload in invalid_payloads:
+            res = client.post(f"{API_BASE}/executions", json=invalid_payload)
+            assert res.status_code == 422
+            assert res.json()["detail"][0]["loc"] == ["body", "caseHash"]
+
+        res = client.post(
+            f"{API_BASE}/executions", json={**payload, "caseHash": "test-case-hash"}
+        )
         assert res.status_code == 201
         data = res.json()
+        assert data["caseHash"] == "test-case-hash"
         assert data["caseId"] == str(case.id)
         assert data["caseName"] == "test_case_create"
         assert data["executionId"] == "1081156.251218-200923"
@@ -266,6 +280,7 @@ class TestCreateExecution:
         payload = {
             "caseId": str(uuid4()),
             "executionId": "1081156.251218-200923",
+            "caseHash": "test-case-hash",
             "compsetLongName": "AQUAPLANET",
             "compsetAlias": "QPC4",
             "gridAlias": "f19_f19",
@@ -300,6 +315,7 @@ class TestListExecutions:
         ):
             db.add(
                 Execution(
+                    case_hash="test-case-hash",
                     case_id=case.id,
                     execution_id=execution_id,
                     compset_long_name="AQUAPLANET",
@@ -659,6 +675,7 @@ class TestListExecutions:
         ingestion = _create_ingestion(db, machine.id, normal_user_sync["id"])
         db.add(
             Execution(
+                case_hash="test-case-hash",
                 case_id=case.id,
                 execution_id="filter-options",
                 compset_long_name="AQUAPLANET",
@@ -715,6 +732,7 @@ class TestListExecutions:
         db.flush()
 
         execution = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="list-test-exec-1",
             compset_long_name="AQUAPLANET",
@@ -777,6 +795,7 @@ class TestListExecutions:
         for case, exec_id in [(case_a, "exec-a"), (case_b, "exec-b")]:
             db.add(
                 Execution(
+                    case_hash="test-case-hash",
                     case_id=case.id,
                     execution_id=exec_id,
                     compset_long_name="AQUAPLANET",
@@ -838,6 +857,7 @@ class TestListExecutions:
         for case, exec_id in [(case_g1, "exec-g1"), (case_g2, "exec-g2")]:
             db.add(
                 Execution(
+                    case_hash="test-case-hash",
                     case_id=case.id,
                     execution_id=exec_id,
                     compset_long_name="AQUAPLANET",
@@ -901,6 +921,7 @@ class TestListExecutions:
         db.add_all(
             [
                 Execution(
+                    case_hash="test-case-hash",
                     case_id=first_case.id,
                     execution_id="normalized-exec-1",
                     compset_long_name="AQUAPLANET",
@@ -915,6 +936,7 @@ class TestListExecutions:
                     ingestion_id=ingestion.id,
                 ),
                 Execution(
+                    case_hash="test-case-hash",
                     case_id=second_case.id,
                     execution_id="normalized-exec-2",
                     compset_long_name="AQUAPLANET",
@@ -969,6 +991,7 @@ class TestListExecutions:
         for c, exec_id in [(case, "exec-combo"), (case_other, "exec-other")]:
             db.add(
                 Execution(
+                    case_hash="test-case-hash",
                     case_id=c.id,
                     execution_id=exec_id,
                     compset_long_name="AQUAPLANET",
@@ -1018,6 +1041,7 @@ class TestListExecutions:
         db.flush()
 
         execution = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="list-links-exec-1",
             compset_long_name="AQUAPLANET",
@@ -1213,6 +1237,7 @@ class TestGetExecution:
         db.flush()
 
         execution = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="get-links-exec-1",
             compset_long_name="AQUAPLANET",
@@ -2104,6 +2129,7 @@ class TestExecutionBrowserIncludesCaseMetadata:
         db.flush()
 
         execution = Execution(
+            case_hash="test-case-hash",
             case_id=case.id,
             execution_id="browser-exec-1",
             compset_long_name="AQUAPLANET",

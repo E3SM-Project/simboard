@@ -54,14 +54,11 @@ class ExecutionCreate(CamelInBaseModel):
         ),
     ]
     case_hash: Annotated[
-        str | None,
+        str,
         Field(
-            None,
-            description=(
-                "Optional CASE_HASH parsed from env_case.xml. Used to group "
-                "related executions or sub-cases within a case; not top-level "
-                "case identity."
-            ),
+            max_length=64,
+            pattern=r"\S",
+            description="Required CASE_HASH from env_case.xml for within-case grouping.",
         ),
     ]
     description: Annotated[
@@ -355,14 +352,7 @@ class ExecutionSummaryOut(CamelOutBaseModel):
         ),
     ]
     case_hash: Annotated[
-        str | None,
-        Field(
-            None,
-            description=(
-                "Optional CASE_HASH used to group related executions or "
-                "sub-cases within a case."
-            ),
-        ),
+        str, Field(description="Required CASE_HASH for within-case grouping.")
     ]
     compute_type: ComputeType | None = None
     status: Annotated[
@@ -384,7 +374,7 @@ class ExecutionListItemOut(CamelOutBaseModel):
     case_name: str
     case_group: str | None = None
     execution_id: str
-    case_hash: str | None = None
+    case_hash: str
     status: ExecutionStatus
     campaign: str | None = None
     experiment_type: str | None = None
@@ -481,15 +471,7 @@ class ExecutionOut(CamelOutBaseModel):
         ),
     ]
     case_hash: Annotated[
-        str | None,
-        Field(
-            None,
-            description=(
-                "Optional CASE_HASH parsed from env_case.xml. Used to group "
-                "related executions or sub-cases within a case; not top-level "
-                "case identity."
-            ),
-        ),
+        str, Field(description="Required CASE_HASH for within-case grouping.")
     ]
     description: Annotated[
         str | None, Field(None, description="Optional description of the execution")

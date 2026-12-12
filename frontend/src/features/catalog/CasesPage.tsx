@@ -22,11 +22,7 @@ import {
 } from '@/components/ui/table';
 import { TableCellText } from '@/components/ui/table-cell-text';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import {
-  formatCaseDate,
-  formatCaseHashLabel,
-  MISSING_CASE_HASH_LABEL,
-} from '@/features/catalog/caseUtils';
+import { formatCaseDate, formatCaseHashLabel } from '@/features/catalog/caseUtils';
 import { SearchableFilterSelect } from '@/features/catalog/components/SearchableFilterSelect';
 import {
   type CaseExecutionFilters,
@@ -616,9 +612,9 @@ export const CasesPage = () => {
                     <TableCell className="py-2 align-top">
                       <span
                         className="font-mono text-xs text-foreground"
-                        title={execution.caseHash ?? MISSING_CASE_HASH_LABEL}
+                        title={execution.caseHash}
                       >
-                        {formatCaseHashLabel(execution.caseHash ?? null)}
+                        {formatCaseHashLabel(execution.caseHash)}
                       </span>
                     </TableCell>
                     <TableCell className="py-2 align-top text-xs text-muted-foreground">

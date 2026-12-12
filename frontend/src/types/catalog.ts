@@ -93,7 +93,7 @@ export interface SharedConfigurationFieldOut {
 
 export interface CaseHashConfigurationOut {
   key: string;
-  caseHash: string | null;
+  caseHash: string;
   executionIds: string[];
   configuration: Record<string, ConfigurationFieldOut>;
   coverage: SimulationCoverageOut;
@@ -211,7 +211,7 @@ export type CaseUpdate = Partial<
 export interface ExecutionSummaryOut {
   id: string;
   executionId: string;
-  caseHash: string | null;
+  caseHash: string;
   computeType: ComputeType | null;
   status: string;
   simulationStartDate: string;
@@ -227,7 +227,7 @@ export interface ExecutionCreate {
   // ~~~~~~~~~~~~~~
   caseId: string; // UUID
   executionId: string;
-  caseHash?: string | null;
+  caseHash: string;
   description: string | null;
   compsetLongName: string;
   compsetAlias: string | null;
@@ -349,7 +349,7 @@ export interface ExecutionListItemOut {
   caseName: string;
   caseGroup: string | null;
   executionId: string;
-  caseHash: string | null;
+  caseHash: string;
   status: ExecutionStatusValue;
   campaign: string | null;
   experimentType: string | null;
