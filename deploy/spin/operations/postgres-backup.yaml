@@ -51,11 +51,15 @@ spec:
                   cd "$BACKUP_DIR"
                   slot=$(date -u +%F)
                   base="simboard-dev-$slot"
-                  if [ -s "$base.dump" ] && [ -f "$base.ok" ]; then
+                  if [ -f "$base.dump" ] && [ -s "$base.dump" ] && [ -f "$base.ok" ]; then
                     echo "Backup already completed for $slot"
                     exit 0
                   fi
                   rm -f -- "$base.ok"
+                  if [ -d "$base.dump" ]; then
+                    echo "Backup destination is a directory for $slot" >&2
+                    exit 1
+                  fi
                   dump=$(mktemp ".$base.XXXXXX")
                   marker=
                   trap 'rm -f -- "$dump" "${marker:-$dump}"' EXIT

@@ -64,6 +64,19 @@ def test_checker_rejects_a_missed_backup_even_with_an_older_archive(
     assert _check(tmp_path, _backup_env(tmp_path)) == 1
 
 
+def test_directory_at_dump_path_is_not_a_completed_backup(tmp_path: Path) -> None:
+    dump_path = tmp_path / f"{TODAY}.dump"
+    dump_path.mkdir()
+    marker = tmp_path / f"{TODAY}.ok"
+    marker.touch()
+    env = _backup_env(tmp_path)
+
+    assert _check(tmp_path, env) == 1
+    assert _run_backup(env).returncode != 0
+    assert not marker.exists()
+    assert not list(dump_path.iterdir())
+
+
 def _backup_env(root: Path) -> dict[str, str]:
     bin_dir = root / "bin"
     bin_dir.mkdir()
