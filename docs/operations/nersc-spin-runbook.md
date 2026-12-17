@@ -224,16 +224,56 @@ The job keeps 30 days of daily dumps. A matching `.ok` means the catalog and ret
 
 ### Alert on a failed or missed backup
 
-On Perlmutter, run this from the checkout as the backup UID. It prints the entry with absolute paths. The check runs at 06:15 UTC, after the CronJob deadline.
+Run this from the checkout on Perlmutter as the backup UID. It saves your existing [`scrontab`](https://docs.nersc.gov/jobs/workflow/scrontab/), adds the 06:15 UTC alert once, and verifies the installed schedule. Run when existing jobs are idle: Slurm resubmits the combined schedule. Do not edit it concurrently.
 
 ```bash
-backup_root=/global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev
-checker="$(git rev-parse --show-toplevel)/deploy/spin/operations/check-postgres-backup.sh"
-read -r -p 'Perlmutter Slurm account: ' slurm_account
-read -r -p 'Operator email: ' alert_email
-test -n "$slurm_account" && test -n "$alert_email" &&
-  test -r "$checker" && test -d "$backup_root/daily" &&
-  install -d -m 0700 "$backup_root/alerts" && cat <<EOF
+(
+  set -euo pipefail
+  umask 077
+  backup_root=/global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev
+  checker="$(git rev-parse --show-toplevel)/deploy/spin/operations/check-postgres-backup.sh"
+  check_line="15 6 * * * /bin/sh \"$checker\" \"$backup_root/daily\""
+  read_schedule() {
+    if scrontab -l > "$1"; then return 0; fi
+    [[ $(<"$1") == "no crontab for $(id -un)" ]] || return 1
+    : > "$1"
+  }
+  original=$(mktemp "$HOME/scrontab-before-simboard.XXXXXX")
+  if ! read_schedule "$original"; then
+    rm -f -- "$original"
+    echo 'Could not read the existing scrontab; nothing installed.' >&2
+    exit 1
+  fi
+  if grep -Fxq -- "$check_line" "$original"; then
+    rm -f -- "$original"
+    echo 'The scheduled backup check is already listed; no changes made.'
+    exit 0
+  fi
+  if grep -Fq 'check-postgres-backup.sh' "$original"; then
+    rm -f -- "$original"
+    echo 'Review the existing test, disabled, or modified checker entry with scrontab -e before retrying.' >&2
+    exit 1
+  fi
+  printf 'Original scrontab saved to %s\n' "$original"
+
+  read -r -p 'Perlmutter Slurm account: ' slurm_account
+  read -r -p 'Operator email: ' alert_email
+  if [[ -z "$slurm_account" || -z "$alert_email" ]]; then
+    echo 'Enter both a Slurm account and an operator email.' >&2
+    exit 1
+  fi
+  if [[ ! -r "$checker" || ! -d "$backup_root/daily" ]]; then
+    echo 'Check the checkout path and create the CFS daily directory first.' >&2
+    exit 1
+  fi
+  install -d -m 0700 "$backup_root/alerts"
+  updated=$(mktemp)
+  current=$(mktemp)
+  trap 'rm -f -- "$updated" "$current"' EXIT
+  {
+    cat "$original"
+    printf '\n'
+    cat <<EOF
 #SCRON -q cron
 #SCRON -C cron
 #SCRON -A $slurm_account
@@ -241,13 +281,24 @@ test -n "$slurm_account" && test -n "$alert_email" &&
 #SCRON -o $backup_root/alerts/simboard-dev-backup-check.log
 #SCRON --mail-type=FAIL
 #SCRON --mail-user=$alert_email
-15 6 * * * /bin/sh "$checker" "$backup_root/daily"
+$check_line
 EOF
+  } > "$updated"
+
+  if ! read_schedule "$current" || ! cmp -s "$original" "$current"; then
+    echo 'Could not confirm the scrontab is unchanged; nothing installed.' >&2
+    exit 1
+  fi
+  scrontab "$updated"
+  if ! scrontab -l | cmp -s "$updated" -; then
+    echo 'Could not verify the install; inspect scrontab -l before retrying.' >&2
+    exit 1
+  fi
+  echo 'Backup alert installed; existing entries preserved.'
+)
 ```
 
-Run `scrontab -l` first to check for `check-postgres-backup.sh`. If it is not listed, run [`EDITOR=nano scrontab -e`](https://docs.nersc.gov/jobs/workflow/scrontab/). Leave a blank line at the bottom and append the entire generated block, including its `#SCRON` lines. Do not remove existing entries. Save with **Ctrl+O**, **Enter**, then **Ctrl+X**. Run `scrontab -l` again to verify the old and new entries.
-
-Test a missed run by pointing a temporary entry at an empty CFS directory (`mktemp -d "$backup_root/alert-test.XXXXXX"`). To test a failed dump, use a fresh test directory and invalid rehearsal credentials; today's existing `.ok` would skip the dump. Confirm the Job and checker fail and operators receive mail. Remove the test entry and run `scrontab -l`. A Perlmutter outage can stop the checker itself.
+After installing the alert, test a missed run by pointing a temporary entry at an empty CFS directory (`mktemp -d "$backup_root/alert-test.XXXXXX"`). To test a failed dump, use a fresh test directory and invalid rehearsal credentials; today's existing `.ok` would skip the dump. Confirm the Job and checker fail and operators receive mail. Remove the test entry and run `scrontab -l`. A Perlmutter outage can stop the checker itself.
 
 On an alert, keep existing archives and check the CronJob, Job logs, and free space:
 
