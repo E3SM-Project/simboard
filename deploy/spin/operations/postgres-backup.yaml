@@ -21,7 +21,9 @@ spec:
           restartPolicy: Never
           securityContext:
             runAsNonRoot: true
-            # Set runAsUser, runAsGroup, and fsGroup in the private operator copy.
+            # Set runAsUser to the authorized backup UID in the operator copy.
+            runAsGroup: 62756
+            fsGroup: 62756
             seccompProfile:
               type: RuntimeDefault
           containers:
@@ -83,5 +85,5 @@ spec:
           volumes:
             - name: backups
               hostPath:
-                path: /global/cfs/REPLACE_WITH_APPROVED_DEV_BACKUP_ROOT/daily
+                path: /global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev/daily
                 type: Directory

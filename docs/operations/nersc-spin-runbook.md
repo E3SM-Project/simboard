@@ -178,13 +178,19 @@ backup_root=/global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev
 
    Repeat the schema grants for any additional application schemas and the default grants as each object creator. In Rancher, create Opaque Secret `simboard-dev-backup-db` in `simboard`: `PGDATABASE` is the dev DB, `PGUSER` is `simboard_dev_backup`, and `PGPASSWORD` is the password entered above. Keep credentials out of Git and shell history.
 
-3. Set `hostPath.path` to `$backup_root/daily` (the actual path, not the variable). Set the authorized numeric `runAsUser`, `runAsGroup`, and `fsGroup`. Keep `PGHOST: db` and `suspend: true`.
+3. Enter the authorized numeric backup UID (`id -u` when signed in as that account). The manifest already mounts `daily/`, sets both group fields to the E3SM GID, and starts suspended.
 
    ```bash
    manifest="$HOME/simboard-dev-postgres-backup.yaml"
-   install -m 600 deploy/spin/operations/postgres-backup.yaml "$manifest"
-   vi "$manifest"
-   k apply --dry-run=server -f "$manifest" && k apply -f "$manifest"
+   read -r -p 'Authorized NERSC backup UID: ' backup_uid
+   if [[ "$backup_uid" =~ ^[1-9][0-9]*$ ]]; then
+     (umask 077; k patch --local -f deploy/spin/operations/postgres-backup.yaml --type=json \
+       -p "[{\"op\":\"add\",\"path\":\"/spec/jobTemplate/spec/template/spec/securityContext/runAsUser\",\"value\":$backup_uid}]" \
+       -o yaml > "$manifest") &&
+       k apply --dry-run=server -f "$manifest" && k apply -f "$manifest"
+   else
+     echo 'Enter a nonzero numeric UID before applying the manifest.' >&2
+   fi
    ```
 
 4. In a rehearsal copy, set `metadata.namespace` to the test namespace, `metadata.name` to `postgres-backup-test`, the Secret reference to test credentials, and `hostPath.path` to a separate test directory. Confirm `PGHOST` targets the test DB and the login can dump a new migration-owned table. Never run a manual Job against dev `daily/`.
