@@ -6,6 +6,7 @@ on:
     paths:
       - backend/**
       - deploy/spin/dev/storage/**
+      - deploy/spin/operations/**
       - .pre-commit-config.yaml
       - .github/workflows/backend-ci.yml
   push:
@@ -13,6 +14,7 @@ on:
     paths:
       - backend/**
       - deploy/spin/dev/storage/**
+      - deploy/spin/operations/**
       - .pre-commit-config.yaml
       - .github/workflows/backend-ci.yml
   workflow_dispatch: {}

@@ -39,7 +39,7 @@ spec:
                 - name: PGCONNECT_TIMEOUT
                   value: "15"
                 - name: BACKUP_DIR
-                  value: /backups/daily
+                  value: /backups
               envFrom:
                 - secretRef:
                     name: simboard-dev-backup-db
@@ -79,5 +79,5 @@ spec:
           volumes:
             - name: backups
               hostPath:
-                path: /global/cfs/REPLACE_WITH_APPROVED_DEV_BACKUP_ROOT
+                path: /global/cfs/REPLACE_WITH_APPROVED_DEV_BACKUP_ROOT/daily
                 type: Directory
