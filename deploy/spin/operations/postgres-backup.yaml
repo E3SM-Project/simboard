@@ -1,0 +1,83 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: simboard
+spec:
+  schedule: "0 4 * * *"
+  timeZone: Etc/UTC
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1800
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 5400
+      backoffLimit: 0
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            # Set runAsUser, runAsGroup, and fsGroup in the private operator copy.
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: backup
+              image: postgres:17
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              env:
+                - name: PGHOST
+                  value: db
+                - name: PGPORT
+                  value: "5432"
+                - name: PGCONNECT_TIMEOUT
+                  value: "15"
+                - name: BACKUP_DIR
+                  value: /backups/daily
+              envFrom:
+                - secretRef:
+                    name: simboard-dev-backup-db
+              command: ["/bin/sh", "-eu", "-c"]
+              args:
+                - |
+                  umask 077
+                  : "${PGDATABASE:?}" "${PGUSER:?}" "${PGPASSWORD:?}"
+                  cd "$BACKUP_DIR"
+                  slot=$(date -u +%F)
+                  base="simboard-dev-$slot"
+                  if [ -s "$base.dump" ] && [ -f "$base.ok" ]; then
+                    echo "Backup already completed for $slot"
+                    exit 0
+                  fi
+                  rm -f -- "$base.ok"
+                  dump=$(mktemp ".$base.XXXXXX")
+                  marker=
+                  trap 'rm -f -- "$dump" "${marker:-$dump}"' EXIT
+                  trap 'exit 1' HUP INT TERM
+
+                  pg_dump --no-password --format=custom --file "$dump"
+                  test -s "$dump"
+                  pg_restore --list "$dump" >/dev/null
+                  mv -f -- "$dump" "$base.dump"
+
+                  # Keep 30 days of daily dumps. Restore-verified copies live outside this directory.
+                  pattern='simboard-dev-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+                  find . -maxdepth 1 -type f \( -name "$pattern.dump" -o -name "$pattern.ok" \) \
+                    -mtime +29 -delete
+                  marker=$(mktemp ".$base.ok.XXXXXX")
+                  mv -f -- "$marker" "$base.ok"
+                  echo "Backup completed for $slot"
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              hostPath:
+                path: /global/cfs/REPLACE_WITH_APPROVED_DEV_BACKUP_ROOT
+                type: Directory
