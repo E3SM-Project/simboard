@@ -12,9 +12,10 @@ The examples target production. For a new dev namespace, use the same workflow w
 
 1. In Rancher, choose the target cluster and project. Create the namespace and a Postgres PVC, or verify the approved claim already exists. If the claim contains data, verify a restorable backup before the first Helm install. Create the [required Secrets](#prerequisites-create-first) in that namespace; keep credentials out of Git and Helm values. Provision DNS and TLS for public production access. Helm creates workloads, Services, and Ingress, not the namespace, PVC, or Secrets.
 2. Check out a pinned Git revision containing the chart. The production commands require `deploy/spin/prod/values.yaml`, to be added in #304. Pin the release image tags, use a frontend built for the production API, and set the hosts, Spin Ingress alias (`lb.<namespace>.production.svc.spin.nersc.org`), PVC, and Secret references. Keep `cronJobs.suspend: true` for the first install.
-3. Download the production cluster kubeconfig from Rancher to `$HOME/.kube/production.yaml`. Store `spin.runAsUser` (your authorized numeric NERSC UID) and `rancherUserId` (not an API token) in a private `$HOME/spin-operator.values.yaml`. Set `SPIN_PROD_NAMESPACE` to the approved production namespace. From the repo root in Bash:
+3. Download the production cluster kubeconfig from Rancher to `$HOME/.kube/production.yaml`. Store `spin.runAsUser` (your authorized numeric NERSC UID) and `rancherUserId` (not an API token) in a private `$HOME/spin-operator.values.yaml`. Set `SPIN_PROD_NAMESPACE` to the approved production namespace. From the repo root in a Perlmutter Bash shell:
 
    ```bash
+   module load spin/2.0
    chart=deploy/spin
    release=simboard
    namespace="${SPIN_PROD_NAMESPACE:?Set the production namespace}"
@@ -136,9 +137,10 @@ For host-side archive ingestion on Perlmutter, use `make ingest-dry-run machine=
 
 Run on Perlmutter from the repository root with Bash and `jq`. Select **development → E3SM** in Rancher. Stop on failed checks. Production is tracked in [#530](https://github.com/E3SM-Project/simboard/issues/530).
 
-Use `/global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev` as the [CFS backup root](https://docs.nersc.gov/services/spin/storage/#nersc-global-file-systems) once approved by the E3SM project. Keep it outside `www` and the DB PVC. In each new shell:
+Use `/global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev` as the [CFS backup root](https://docs.nersc.gov/services/spin/storage/#nersc-global-file-systems) once approved by the E3SM project. Keep it outside `www` and the DB PVC. Before using Rancher commands in a new Perlmutter shell, run:
 
 ```bash
+module load spin/2.0
 k() { rancher kubectl -n simboard "$@"; }
 k get deployment/db service/db
 backup_root=/global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev
@@ -211,7 +213,7 @@ backup_root=/global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev
    sh deploy/spin/operations/check-postgres-backup.sh "$test_daily"
    ```
 
-   Verify the backup UID can read the created dump and an unrelated identity cannot. Run the [alert test](#alert-on-a-failed-or-missed-backup) before enabling dev. Set `spec.suspend: false` in the private copy, apply it, then check for the first scheduled Job:
+   Verify the backup UID can read the created dump and an unrelated identity cannot. [Test alert delivery](#test-alert-delivery) before enabling dev. Set `spec.suspend: false` in the private copy, apply it, then check for the first scheduled Job:
 
    ```bash
    vi "$manifest"
@@ -224,7 +226,7 @@ The job keeps 30 days of daily dumps. A matching `.ok` means the catalog and ret
 
 ### Alert on a failed or missed backup
 
-Run this from the checkout on Perlmutter as the backup UID. It saves your existing [`scrontab`](https://docs.nersc.gov/jobs/workflow/scrontab/), adds the 06:15 UTC alert once, and verifies the installed schedule. Run when existing jobs are idle: Slurm resubmits the combined schedule. Do not edit it concurrently.
+Run this from the checkout on Perlmutter as the backup UID. It saves your existing [`scrontab`](https://docs.nersc.gov/jobs/workflow/scrontab/), adds the 06:15 UTC alert under the `e3sm` allocation, and verifies the installed schedule. Run when existing jobs are idle: Slurm resubmits the combined schedule. Do not edit it concurrently.
 
 ```bash
 (
@@ -234,9 +236,9 @@ Run this from the checkout on Perlmutter as the backup UID. It saves your existi
   checker="$(git rev-parse --show-toplevel)/deploy/spin/operations/check-postgres-backup.sh"
   check_line="15 6 * * * /bin/sh \"$checker\" \"$backup_root/daily\""
   read_schedule() {
-    if scrontab -l > "$1"; then return 0; fi
+    if scrontab -l >| "$1"; then return 0; fi
     [[ $(<"$1") == "no crontab for $(id -un)" ]] || return 1
-    : > "$1"
+    : >| "$1"
   }
   original=$(mktemp "$HOME/scrontab-before-simboard.XXXXXX")
   if ! read_schedule "$original"; then
@@ -256,10 +258,9 @@ Run this from the checkout on Perlmutter as the backup UID. It saves your existi
   fi
   printf 'Original scrontab saved to %s\n' "$original"
 
-  read -r -p 'Perlmutter Slurm account: ' slurm_account
   read -r -p 'Operator email: ' alert_email
-  if [[ -z "$slurm_account" || -z "$alert_email" ]]; then
-    echo 'Enter both a Slurm account and an operator email.' >&2
+  if [[ -z "$alert_email" ]]; then
+    echo 'Enter an operator email.' >&2
     exit 1
   fi
   if [[ ! -r "$checker" || ! -d "$backup_root/daily" ]]; then
@@ -276,14 +277,15 @@ Run this from the checkout on Perlmutter as the backup UID. It saves your existi
     cat <<EOF
 #SCRON -q cron
 #SCRON -C cron
-#SCRON -A $slurm_account
+#SCRON -A e3sm
+#SCRON --job-name=simboard-dev-backup-alert
 #SCRON -t 00:05:00
 #SCRON -o $backup_root/alerts/simboard-dev-backup-check.log
 #SCRON --mail-type=FAIL
 #SCRON --mail-user=$alert_email
 $check_line
 EOF
-  } > "$updated"
+  } >| "$updated"
 
   if ! read_schedule "$current" || ! cmp -s "$original" "$current"; then
     echo 'Could not confirm the scrontab is unchanged; nothing installed.' >&2
@@ -298,9 +300,40 @@ EOF
 )
 ```
 
-After installing the alert, test a missed run by pointing a temporary entry at an empty CFS directory (`mktemp -d "$backup_root/alert-test.XXXXXX"`). To test a failed dump, use a fresh test directory and invalid rehearsal credentials; today's existing `.ok` would skip the dump. Confirm the Job and checker fail and operators receive mail. Remove the test entry and run `scrontab -l`. A Perlmutter outage can stop the checker itself.
+If the regular alert is already installed without a job name, use `scrontab -e` to add `#SCRON --job-name=simboard-dev-backup-alert` to its block. Rerunning the installer skips existing entries.
 
-On an alert, keep existing archives and check the CronJob, Job logs, and free space:
+#### Test alert delivery
+
+Leave the dev backup CronJob suspended until the test email arrives.
+
+1. On Perlmutter, create an empty directory under `backup_root` and print the test paths and a time five minutes ahead (UTC):
+
+   ```bash
+   test_daily=$(mktemp -d "$backup_root/alert-test.XXXXXX")
+   test_log="$backup_root/alerts/simboard-dev-alert-test.log"
+   printf 'Test directory: %s\nTest log: %s\n' "$test_daily" "$test_log"
+   date -u -d '+5 minutes' '+%M %H'
+   ```
+
+2. Run `EDITOR=nano scrontab -e` and copy the entire alert block. In the copy:
+   - Set `#SCRON --job-name=simboard-dev-backup-alert-test` so the test does not share the regular alert's singleton dependency.
+   - Replace `15 6` with the printed minute and hour, `#SCRON -o` with the test log path, and the final `daily/` argument with the test directory.
+
+   Leave the regular 06:15 UTC entry unchanged.
+3. Find the test by name with `squeue --me -q cron -o '%i %j %T %R'`. The test should fail because the directory is empty. Confirm the operator receives the email, remove only the test block with `scrontab -e`, then run:
+
+   ```bash
+   rmdir "$test_daily"
+   scrontab -l | grep -F 'check-postgres-backup.sh'
+   ```
+
+   Confirm only the regular alert remains. Once the rehearsal and email test pass, return to [Configure and enable the backup](#configure-and-enable-the-backup).
+
+For a failed-dump rehearsal, use invalid test credentials and a fresh test directory. A same-day `.ok` would skip the dump.
+
+#### Investigate an alert
+
+Keep existing archives. A Perlmutter outage can stop the checker itself. Check the CronJob, Job logs, and backup storage:
 
 ```bash
 k describe cronjob postgres-backup
