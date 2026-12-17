@@ -224,7 +224,7 @@ The job keeps 30 days of daily dumps. A matching `.ok` means the catalog and ret
 
 ### Alert on a failed or missed backup
 
-On Perlmutter, run this from the checkout as the backup UID. It prints the entry with absolute paths. Paste the output into [`scrontab -e`](https://docs.nersc.gov/jobs/workflow/scrontab/) without replacing existing entries. The check runs at 06:15 UTC, after the CronJob deadline.
+On Perlmutter, run this from the checkout as the backup UID. It prints the entry with absolute paths. The check runs at 06:15 UTC, after the CronJob deadline.
 
 ```bash
 backup_root=/global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev
@@ -244,6 +244,8 @@ test -n "$slurm_account" && test -n "$alert_email" &&
 15 6 * * * /bin/sh "$checker" "$backup_root/daily"
 EOF
 ```
+
+Run `scrontab -l` first to check for `check-postgres-backup.sh`. If it is not listed, run [`EDITOR=nano scrontab -e`](https://docs.nersc.gov/jobs/workflow/scrontab/). Leave a blank line at the bottom and append the entire generated block, including its `#SCRON` lines. Do not remove existing entries. Save with **Ctrl+O**, **Enter**, then **Ctrl+X**. Run `scrontab -l` again to verify the old and new entries.
 
 Test a missed run by pointing a temporary entry at an empty CFS directory (`mktemp -d "$backup_root/alert-test.XXXXXX"`). To test a failed dump, use a fresh test directory and invalid rehearsal credentials; today's existing `.ok` would skip the dump. Confirm the Job and checker fail and operators receive mail. Remove the test entry and run `scrontab -l`. A Perlmutter outage can stop the checker itself.
 
