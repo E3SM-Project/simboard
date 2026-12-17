@@ -224,17 +224,25 @@ The job keeps 30 days of daily dumps. A matching `.ok` means the catalog and ret
 
 ### Alert on a failed or missed backup
 
-Run [`scrontab -e`](https://docs.nersc.gov/jobs/workflow/scrontab/) as the backup UID. Replace the placeholders. Run the check at 06:15 UTC, after the CronJob deadline.
+On Perlmutter, run this from the checkout as the backup UID. It prints the entry with absolute paths. Paste the output into [`scrontab -e`](https://docs.nersc.gov/jobs/workflow/scrontab/) without replacing existing entries. The check runs at 06:15 UTC, after the CronJob deadline.
 
-```text
+```bash
+backup_root=/global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev
+checker="$(git rev-parse --show-toplevel)/deploy/spin/operations/check-postgres-backup.sh"
+read -r -p 'Perlmutter Slurm account: ' slurm_account
+read -r -p 'Operator email: ' alert_email
+test -n "$slurm_account" && test -n "$alert_email" &&
+  test -r "$checker" && test -d "$backup_root/daily" &&
+  install -d -m 0700 "$backup_root/alerts" && cat <<EOF
 #SCRON -q cron
 #SCRON -C cron
-#SCRON -A <account>
+#SCRON -A $slurm_account
 #SCRON -t 00:05:00
-#SCRON -o <private-log-directory>/simboard-dev-backup-check.log
+#SCRON -o $backup_root/alerts/simboard-dev-backup-check.log
 #SCRON --mail-type=FAIL
-#SCRON --mail-user=<operator-email>
-15 6 * * * sh <repo>/deploy/spin/operations/check-postgres-backup.sh <cfs-backup-root>/daily
+#SCRON --mail-user=$alert_email
+15 6 * * * /bin/sh "$checker" "$backup_root/daily"
+EOF
 ```
 
 Test a missed run by pointing a temporary entry at an empty CFS directory (`mktemp -d "$backup_root/alert-test.XXXXXX"`). To test a failed dump, use a fresh test directory and invalid rehearsal credentials; today's existing `.ok` would skip the dump. Confirm the Job and checker fail and operators receive mail. Remove the test entry and run `scrontab -l`. A Perlmutter outage can stop the checker itself.
