@@ -134,21 +134,33 @@ For host-side archive ingestion on Perlmutter, use `make ingest-dry-run machine=
 
 ## Dev PostgreSQL backups and recovery
 
-This procedure is for the live Rancher-managed `simboard` namespace on the **development** cluster. Do not install Helm or modify the `db` Deployment to add backups. Production backups are tracked in [#530](https://github.com/E3SM-Project/simboard/issues/530).
+Run on Perlmutter from the repository root with Bash and `jq`. Select **development → E3SM** in Rancher. Stop on failed checks. Production is tracked in [#530](https://github.com/E3SM-Project/simboard/issues/530).
+
+Use `/global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev` as the [CFS backup root](https://docs.nersc.gov/services/spin/storage/#nersc-global-file-systems) once approved by the E3SM project. Keep it outside `www` and the DB PVC. In each new shell:
+
+```bash
+k() { rancher kubectl -n simboard "$@"; }
+k get deployment/db service/db
+backup_root=/global/cfs/cdirs/e3sm/simboard/operations/db-backups/dev
+```
 
 ### Configure and enable the backup
 
-1. Provision an approved [CFS mount](https://docs.nersc.gov/services/spin/storage/#nersc-global-file-systems) with `daily/` and `verified/` subdirectories. Mount only `daily/` in Spin. Allow the required traversal to the mount point, but restrict listing and writing to the backup owner. The job writes archives with mode `0600`; run the Perlmutter checker and recoveries as the same authorized NERSC identity (for example, an approved collaboration account). Verify that identity can read a dump created by the job and that an unrelated identity cannot. Neither directory belongs on the database PVC. CFS is still at NERSC; this is not an off-site copy.
-2. Select the development cluster and E3SM project in Rancher. Use `rancher kubectl -n simboard` as `k` in the commands below. Check that `k get deployment/db service/db` targets the live **dev** database and that the PostgreSQL client in `deploy/spin/operations/postgres-backup.yaml` matches its server major version. Connect to the dev database as the migration/object owner:
+1. Create the directories as the authorized backup UID. Use that UID for the checker and restores: archives are mode `0600`. Mount only `daily/` in Spin. CFS is not off-site storage.
 
    ```bash
-   k() { rancher kubectl -n simboard "$@"; }
-   k get deployment/db service/db
+   id
+   (umask 022; mkdir -p -m 0711 -- "$backup_root") &&
+     mkdir -m 0711 -- "$backup_root/daily" &&
+     mkdir -m 0700 -- "$backup_root/verified"
+   ```
+
+2. Open `psql` as the migration owner. Confirm the server major matches the backup manifest image.
+
+   ```bash
    k exec -it deployment/db -c db -- sh -ec \
      'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
    ```
-
-   Create a dedicated login and set its password interactively. Grant read access to the application schema and configure default grants so new migrations do not silently leave the backup role without access. Repeat the schema grants for any additional application schemas, and apply the default grants as each role that creates objects.
 
    ```sql
    SHOW server_version;
@@ -161,24 +173,52 @@ This procedure is for the live Rancher-managed `simboard` namespace on the **dev
    GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO simboard_dev_backup;
    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO simboard_dev_backup;
    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO simboard_dev_backup;
+   \q
    ```
 
-   In Rancher, create the Opaque Secret `simboard-dev-backup-db` in `simboard`. Set `PGDATABASE` to the dev database, `PGUSER` to `simboard_dev_backup`, and `PGPASSWORD` to its password. Do not reuse the database owner's Secret or put credentials in Git, the manifest, or shell commands.
-3. Copy `deploy/spin/operations/postgres-backup.yaml` to a private operator path, such as `$HOME/simboard-dev-postgres-backup.yaml`. Set `hostPath.path` to the approved CFS `daily/` directory and set the authorized numeric `runAsUser`, `runAsGroup`, and `fsGroup` in the pod security context. Keep the manifest suspended. Confirm the source is the internal `db` Service and the only mount is the approved CFS directory. Preview and apply the private copy:
+   Repeat the schema grants for any additional application schemas and the default grants as each object creator. In Rancher, create Opaque Secret `simboard-dev-backup-db` in `simboard`: `PGDATABASE` is the dev DB, `PGUSER` is `simboard_dev_backup`, and `PGPASSWORD` is the password entered above. Keep credentials out of Git and shell history.
+
+3. Set `hostPath.path` to `$backup_root/daily` (the actual path, not the variable). Set the authorized numeric `runAsUser`, `runAsGroup`, and `fsGroup`. Keep `PGHOST: db` and `suspend: true`.
 
    ```bash
    manifest="$HOME/simboard-dev-postgres-backup.yaml"
-   k apply --dry-run=server -f "$manifest"
-   k apply -f "$manifest"
+   install -m 600 deploy/spin/operations/postgres-backup.yaml "$manifest"
+   vi "$manifest"
+   k apply --dry-run=server -f "$manifest" && k apply -f "$manifest"
    ```
 
-4. Rehearse in a separate test namespace. In a rehearsal copy, change `metadata.namespace`, `metadata.name`, the Secret reference (test database credentials only), and `hostPath.path` (separate test directory). Verify `PGHOST` resolves to the test database inside that namespace, not live dev. Confirm the backup login can dump a table created by the migration role after the default grants were installed. Force a dump failure and a missed run and verify the checker fails for both. Do not create a manual job targeting the scheduled `daily/` directory: it could mask a missed run. Configure and test the alert below before setting `spec.suspend: false` in the private dev manifest and reapplying it. Check that Kubernetes creates the first Job on schedule.
+4. In a rehearsal copy, set `metadata.namespace` to the test namespace, `metadata.name` to `postgres-backup-test`, the Secret reference to test credentials, and `hostPath.path` to a separate test directory. Confirm `PGHOST` targets the test DB and the login can dump a new migration-owned table. Never run a manual Job against dev `daily/`.
 
-The schedule is in the manifest. The job publishes `daily/simboard-dev-YYYY-MM-DD.dump` after `pg_restore --list` reads its catalog, and publishes the matching `.ok` file only after retention succeeds. It removes matching daily files at least 30 days old. The catalog check is not a restore test. Keep the last restore-verified copy in `verified/`, outside retention. If an interrupted job leaves hidden temporary files, remove them only after confirming no backup job is running.
+   ```bash
+   read -r -p 'Test namespace: ' test_namespace
+   read -r -p 'Rehearsal manifest: ' rehearsal_manifest
+   read -r -p 'Rehearsal CFS daily path: ' test_daily
+   t() { rancher kubectl -n "$test_namespace" "$@"; }
+   test -n "$test_namespace" && test "$test_namespace" != simboard &&
+     t apply -f "$rehearsal_manifest" &&
+     mount=$(t get cronjob postgres-backup-test -o 'jsonpath={.spec.jobTemplate.spec.template.spec.volumes[?(@.name=="backups")].hostPath.path}') &&
+     test "$mount" = "$test_daily" && resolved_mount=$(realpath -e -- "$mount") &&
+     resolved_live=$(realpath -e -- "$backup_root/daily") && test "$resolved_mount" != "$resolved_live" &&
+     t create job postgres-backup-rehearsal --from=cronjob/postgres-backup-test
+   t wait --for=condition=Complete job/postgres-backup-rehearsal --timeout=5m
+   t logs job/postgres-backup-rehearsal
+   sh deploy/spin/operations/check-postgres-backup.sh "$test_daily"
+   ```
+
+   Verify the backup UID can read the created dump and an unrelated identity cannot. Run the [alert test](#alert-on-a-failed-or-missed-backup) before enabling dev. Set `spec.suspend: false` in the private copy, apply it, then check for the first scheduled Job:
+
+   ```bash
+   vi "$manifest"
+   k apply -f "$manifest"
+   k get cronjob/postgres-backup
+   k get jobs -o 'custom-columns=NAME:.metadata.name,OWNER:.metadata.ownerReferences[0].name,SUCCEEDED:.status.succeeded'
+   ```
+
+The job keeps 30 days of daily dumps. A matching `.ok` means the catalog and retention checks passed, not that a restore passed. Keep the last restore-verified copy in `verified/`. Remove hidden temporary files only when no backup Job is running.
 
 ### Alert on a failed or missed backup
 
-On Perlmutter, add an entry with [`scrontab -e`](https://docs.nersc.gov/jobs/workflow/scrontab/). Use the backup identity, the operator mail list, and absolute paths to the checked-out script, CFS `daily/` directory, and a private log location. The check runs at 06:15 UTC, after the CronJob's latest expected finish. Update its time if the backup schedule or deadlines change.
+Run [`scrontab -e`](https://docs.nersc.gov/jobs/workflow/scrontab/) as the backup UID. Replace the placeholders. Run the check at 06:15 UTC, after the CronJob deadline.
 
 ```text
 #SCRON -q cron
@@ -191,19 +231,58 @@ On Perlmutter, add an entry with [`scrontab -e`](https://docs.nersc.gov/jobs/wor
 15 6 * * * sh <repo>/deploy/spin/operations/check-postgres-backup.sh <cfs-backup-root>/daily
 ```
 
-Verify the entry with `scrontab -l`. Before relying on mail, schedule a temporary check against a private test directory with no completed archive and confirm an operator receives the failure email; then remove that test entry. The checker requires today's UTC `.ok` marker and a nonempty matching dump. It does not use SimBoard or the Spin API, but cannot alert if Perlmutter itself stops running the check.
+Test a missed run by pointing a temporary entry at an empty CFS directory (`mktemp -d "$backup_root/alert-test.XXXXXX"`). To test a failed dump, use a fresh test directory and invalid rehearsal credentials; today's existing `.ok` would skip the dump. Confirm the Job and checker fail and operators receive mail. Remove the test entry and run `scrontab -l`. A Perlmutter outage can stop the checker itself.
 
-On an alert, inspect `k describe cronjob postgres-backup`, `k get jobs`, and `k logs job/<job-name>`. Check scheduling, DB authentication, CFS access and space, and retention errors. Keep existing archives. If a manual dump is needed before the next scheduled run, save it separately and verify it without adding a scheduled marker.
+On an alert, keep existing archives and check the CronJob, Job logs, and free space:
+
+```bash
+k describe cronjob postgres-backup
+k get jobs
+read -r -p 'Failed backup Job: ' job
+k logs "job/$job"
+du -sh "$backup_root"
+```
 
 ### Verify a restore
 
-1. Select a nonempty dump with a matching `.ok` from an actual controller-scheduled dev Job. Record the Job, dump name, and restore date. The [manual restore in #528](https://github.com/E3SM-Project/simboard/issues/528#issuecomment-7640659496) is a reference, not evidence for the scheduled job.
-2. Follow the isolated pod setup in #528: use the matching PostgreSQL major version, drop all capabilities, start PostgreSQL on a private Unix socket, and use no Service or live PVC. Create an empty database and recreate archive owners and grantees first; `pg_dump` does not include cluster roles. For an isolated drill, use `NOLOGIN` placeholders for grantees such as `simboard_readonly` and `simboard_dev_backup`. Set `dump`, `restore_owner`, and `restore_db` to the private archive path, archive owner, and isolated database name. Verify the pod and database before streaming the dump:
+1. Select a successful `postgres-backup` Job, not a manual Job. Match the UTC date in its log to the dump. The [manual restore in #528](https://github.com/E3SM-Project/simboard/issues/528#issuecomment-7640659496) does not count.
+
+   ```bash
+   k get jobs -o 'custom-columns=NAME:.metadata.name,OWNER:.metadata.ownerReferences[0].name,MANUAL:.metadata.annotations.cronjob\.kubernetes\.io/instantiate,SUCCEEDED:.status.succeeded'
+   read -r -p 'Scheduled backup Job: ' job
+   k logs "job/$job"
+   read -r -p 'UTC backup date from the log (YYYY-MM-DD): ' backup_date
+   dump="$backup_root/daily/simboard-dev-$backup_date.dump"
+   test -f "$dump" && test -s "$dump" && test -f "${dump%.dump}.ok"
+   ```
+
+2. Create a disposable pod with no Service or PVC. Stop if the dump checks or pod setup fail. Recreate any additional archive roles before restoring; dumps do not include cluster roles.
+
+   ```bash
+   image=$(k get deployment/db -o 'jsonpath={.spec.template.spec.containers[?(@.name=="db")].image}')
+   restore_owner=$(k exec deployment/db -c db -- printenv POSTGRES_USER)
+   restore_db=$(k exec deployment/db -c db -- printenv POSTGRES_DB)
+   k run simboard-restore-test --image="$image" --restart=Never --override-type=strategic \
+     --overrides='{"spec":{"automountServiceAccountToken":false,"securityContext":{"runAsUser":999,"runAsNonRoot":true},"containers":[{"name":"simboard-restore-test","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}' \
+     --command -- sleep infinity
+   k wait --for=condition=Ready pod/simboard-restore-test --timeout=120s
+   k exec -i pod/simboard-restore-test -- sh -eu -s -- "$restore_owner" "$restore_db" <<'SH'
+   mkdir -m 700 /tmp/pgsocket
+   export PGHOST=/tmp/pgsocket PGUSER="$1"
+   initdb -D /tmp/pgdata -U "$PGUSER" -A trust
+   pg_ctl -D /tmp/pgdata -l /tmp/postgres.log -o '-c listen_addresses= -k /tmp/pgsocket' -w start
+   psql -X -v ON_ERROR_STOP=1 -d postgres \
+     -c 'CREATE ROLE simboard_readonly NOLOGIN;' \
+     -c 'CREATE ROLE simboard_dev_backup NOLOGIN;'
+   createdb -- "$2"
+   SH
+   ```
+
+3. Restore in one transaction. Compare the Alembic revision, counts, and grants with the expected dev state.
 
    ```bash
    k exec -i pod/simboard-restore-test -- pg_restore --exit-on-error --single-transaction \
      -h /tmp/pgsocket -U "$restore_owner" -d "$restore_db" < "$dump"
-
    k exec pod/simboard-restore-test -- psql -X -v ON_ERROR_STOP=1 \
      -h /tmp/pgsocket -U "$restore_owner" -d "$restore_db" \
      -c 'SELECT version_num FROM public.alembic_version;' \
@@ -213,16 +292,121 @@ On an alert, inspect `k describe cronjob postgres-backup`, `k get jobs`, and `k 
      -c '\dp public.*'
    ```
 
-3. Check the expected Alembic revision, representative rows or counts, and restored grants. Record the results without exposing data, copy the verified dump to `verified/` with private permissions, and remove the isolated pod. Repeat the drill after changes to PostgreSQL, backup privileges, or storage. Do not replace the last verified copy with an untested dump.
+   After verification, record the Job, dump, date, and results without exposing data. Repeat after PostgreSQL, backup-role, or storage changes.
+
+   ```bash
+   install -m 600 "$dump" "$backup_root/verified/" && k delete pod simboard-restore-test
+   ```
 
 ### Recover the live database and clean up an old claim
 
-1. **Pause writes.** Suspend ingestion and backups, stop the backend and other writers, and wait for active jobs to finish or stop them. Notify operators of expected missed-backup alerts or pause the Perlmutter check. If the old database is readable, take and verify a fresh dump outside `daily/` before stopping it.
-2. **Prepare a replacement.** Keep the old claim intact. Set up an isolated PostgreSQL instance on a **new** claim using the live `db` workload's PostgreSQL major version, numeric data owner, mount path (`/var/lib/postgresql/data`), and `PGDATA` subdirectory.
-3. **Recreate roles and restore.** Match the database name and login credentials in `simboard-db` and the backend Secret. Give `simboard_dev_backup` `LOGIN` and the password from `simboard-dev-backup-db`, not the drill's `NOLOGIN` placeholder. Container startup does not reset credentials in an existing data directory. Restore the selected archive and [verify the result](#verify-a-restore).
-4. **Check connectivity and switch claims.** Verify the replacement's persistent listener and `pg_hba.conf` allow authenticated connections from the backend and backup job. Do not carry over the drill's socket-only listener or `trust` authentication. Stop the isolated server before mounting the replacement claim in `db`.
-5. **Resume service.** Confirm the `db` Service points to the replacement, the backend rolls out successfully, and SimBoard reads the expected data. Then resume writers and backups. If paused, re-enable the checker and confirm it passes after the next scheduled run.
-6. **Retire the old claim only after a restore from a scheduled backup is verified and recorded.** Confirm the replacement is live and no pods or workload templates (including suspended Jobs or CronJobs) reference the old claim. Verify the old claim's namespace, name, UID, bound PV, and reclaim policy. If any check is inconclusive, keep it. Otherwise delete only the confirmed old PVC in Rancher, not the replacement, backups, or PV directly.
+1. **Pause writes.** Record the backend replica count and enabled ingestion and backup CronJobs before pausing them. If the shell is lost, restore `backend_replicas` and `resume_jobs` from that record. Stop other writers, wait for active Jobs, and notify operators or pause the checker with `scrontab -e`.
+
+   ```bash
+   k get cronjobs
+   backend_replicas=$(k get deployment/backend -o 'jsonpath={.spec.replicas}')
+   read -r -a resume_jobs -p 'Enabled ingestion and backup CronJobs (space-separated): '
+   (
+     for job in "${resume_jobs[@]}"; do
+       k patch "cronjob/$job" --type=merge -p '{"spec":{"suspend":true}}' || exit 1
+     done
+     k scale deployment/backend --replicas=0
+   ) && k get jobs,pods
+   ```
+
+   If the old DB is readable, take a final dump before stopping it. Keep it outside `daily/`; this is not a scheduled backup.
+
+   ```bash
+   fresh_dump=$(mktemp "$backup_root/simboard-dev-final.XXXXXX") &&
+     k exec deployment/db -c db -- sh -ec 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+       >| "$fresh_dump" && test -s "$fresh_dump" &&
+     k exec -i deployment/db -c db -- pg_restore --list < "$fresh_dump"
+   ```
+
+2. **Restore to a new claim.** Keep the old claim. Prepare a standalone pod manifest with the live DB image, numeric owner, `simboard-db` Secret, `/var/lib/postgresql/data` mount, and `PGDATA`. Mount only the new claim and omit labels matching the live `db` Service.
+
+   ```bash
+   k get deployment/db -o yaml
+   k get pvc
+   read -r -p 'Replacement pod manifest: ' replacement_manifest
+   read -r -p 'Replacement pod name: ' replacement_pod
+   read -r -p 'Verified dump to restore: ' dump
+   test -f "$dump" && test -s "$dump"
+   k scale deployment/db --replicas=0
+   k get pods
+   k create -f "$replacement_manifest" &&
+     k wait --for=condition=Ready "pod/$replacement_pod" --timeout=120s
+   k exec -it "pod/$replacement_pod" -- sh -ec \
+     'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+   ```
+
+   On the empty DB, create the backup login with the password from `simboard-dev-backup-db`. Recreate any other archive roles and live logins before restoring. Existing data directories are not reinitialized on startup.
+
+   ```sql
+   CREATE ROLE simboard_dev_backup LOGIN;
+   \password simboard_dev_backup
+   \q
+   ```
+
+   ```bash
+   k exec -i "pod/$replacement_pod" -- sh -ec \
+     'PGPASSWORD="$POSTGRES_PASSWORD" exec pg_restore --exit-on-error --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+     < "$dump"
+   ```
+
+3. **Verify and switch.** Run the [restore SQL checks](#verify-a-restore) in the replacement pod's `psql` session. Test TCP authentication with each live login. Do not keep the drill's socket-only listener or `trust` rules.
+
+   ```bash
+   replacement_ip=$(k get pod "$replacement_pod" -o 'jsonpath={.status.podIP}')
+   replacement_db=$(k exec "pod/$replacement_pod" -- printenv POSTGRES_DB)
+   read -r -p 'Live backend database login: ' backend_db_user
+   (
+     for login in "$backend_db_user" simboard_dev_backup; do
+       k exec -it "pod/$replacement_pod" -- psql -X -W -v ON_ERROR_STOP=1 \
+         -h "$replacement_ip" -U "$login" -d "$replacement_db" -c 'SELECT 1' || exit 1
+     done
+   )
+   ```
+
+   Delete the isolated pod before mounting its claim in `db`. Change only the claim reference and confirm it points to the new PVC before scaling up.
+
+   ```bash
+   k delete "pod/$replacement_pod" --wait=true
+   k edit deployment/db
+   k get deployment/db -o 'jsonpath={.spec.template.spec.volumes[*].persistentVolumeClaim.claimName}{"\n"}'
+   ```
+
+   ```bash
+   k scale deployment/db --replicas=1 && k rollout status deployment/db --timeout=5m
+   k get endpointslices -l kubernetes.io/service-name=db
+   k scale deployment/backend --replicas="$backend_replicas" &&
+     k rollout status deployment/backend --timeout=5m
+   curl -fsS https://simboard-dev-api.e3sm.org/api/v1/health
+   ```
+
+4. **Resume only after SimBoard reads the expected data.** Resume the previously enabled jobs, re-enable the checker if paused, and confirm it passes after the next scheduled run.
+
+   ```bash
+   for job in "${resume_jobs[@]}"; do
+     k patch "cronjob/$job" --type=merge -p '{"spec":{"suspend":false}}' || break
+   done
+   ```
+
+5. **Delete the old claim only after a scheduled backup restore is verified and recorded.** Confirm the replacement is live. Check the old claim's namespace, UID, PV, reclaim policy, and references (including suspended workloads). If any check is inconclusive, keep it.
+
+   ```bash
+   read -r -p 'Old PVC name: ' old_claim
+   k get pvc "$old_claim" -o 'custom-columns=NS:.metadata.namespace,NAME:.metadata.name,UID:.metadata.uid,PV:.spec.volumeName'
+   old_pv=$(k get pvc "$old_claim" -o 'jsonpath={.spec.volumeName}')
+   k get pv "$old_pv" -o 'custom-columns=PV:.metadata.name,RECLAIM:.spec.persistentVolumeReclaimPolicy'
+   workloads=$(k get pods,deployments,statefulsets,daemonsets,replicasets,jobs,cronjobs -o json) &&
+     jq -r --arg claim "$old_claim" '.items[]
+       | select(.kind != "ReplicaSet" or .spec.replicas != 0)
+       | select(any(.. | objects | .persistentVolumeClaim?.claimName?; . == $claim))
+       | "\(.kind)/\(.metadata.name)"' <<< "$workloads"
+   ```
+
+   The query must succeed with no output. It ignores zero-replica ReplicaSets; keep the claim if an older revision still needs it for rollback. Otherwise run `k delete pvc "$old_claim"`. Do not delete the PV directly.
 
 ## Workload Configurations
 
