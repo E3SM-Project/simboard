@@ -1,11 +1,13 @@
-<!-- PR title: copy the title of the issue this PR closes. If it only partly covers an issue,
-     write your own title and use "Related to #" instead of "Closes #".
-     Every title starts with an issue type prefix, such as [DevOps]: or [Enhancement]:.
+<!-- PR title: always start with an issue prefix: [Bug]:, [DevOps]:, [Docs]:,
+     [Enhancement]:, [Planning]: or [Refactor]:.
+     If this PR fully resolves an issue, copy the issue title.
+     If it only partly covers an issue, or has no issue, write a short custom title.
      Keep it short. Delete optional sections that don't apply. -->
 
 ## Overview
 <!-- 2-4 plain sentences: the problem, what this PR does about it, and why this approach. -->
 
+<!-- Fully resolves the issue: "Closes #". Partly covers it: "Related to #". -->
 Closes #
 
 ## Changes
