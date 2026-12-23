@@ -1,5 +1,6 @@
 <!-- PR title: copy the title of the issue this PR closes. If it only partly covers an issue,
      write your own title and use "Related to #" instead of "Closes #".
+     Every title starts with an issue type prefix, such as [DevOps]: or [Enhancement]:.
      Keep it short. Delete optional sections that don't apply. -->
 
 ## Overview
