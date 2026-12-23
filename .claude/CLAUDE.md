@@ -3,6 +3,8 @@
 > **Canonical source:** [`AGENTS.md`](../AGENTS.md) is the single source of truth for AI development rules.
 > Read and apply `AGENTS.md` in full before generating any code or responses.
 
+@../AGENTS.md
+
 ## Claude Behavior
 
 - Apply all rules from `AGENTS.md` to every response and code generation task.
