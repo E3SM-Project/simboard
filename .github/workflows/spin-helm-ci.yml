@@ -1,0 +1,107 @@
+name: Spin Helm CI
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/spin/**'
+      - '.github/workflows/spin-helm-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - overlay: prod
+            namespace: simboard-prod
+            cluster: production
+            claim: db-simboard-prod-pvc
+          - overlay: dev
+            namespace: simboard-test
+            cluster: development
+            claim: db-simboard-test-pvc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.4
+      - uses: astral-sh/setup-uv@v6
+      - name: Lint and check rendered manifests
+        env:
+          OVERLAY: ${{ matrix.overlay }}
+          NAMESPACE: ${{ matrix.namespace }}
+          CLUSTER: ${{ matrix.cluster }}
+          CLAIM: ${{ matrix.claim }}
+        run: |
+          chart=deploy/spin
+          args=(--namespace "$NAMESPACE" -f "$chart/$OVERLAY/values.yaml"
+                --set spin.runAsUser=1000
+                --set-string "ingress.aliasHost=lb.$NAMESPACE.$CLUSTER.svc.spin.nersc.org")
+          if [[ "$OVERLAY" == dev ]]; then
+            args+=(--set-string "existingDbClaim=$CLAIM" --set cronJobs.suspend=true
+                   --set-string ingress.frontendHost=simboard-test.example.org
+                   --set-string ingress.backendHost=simboard-test-api.example.org)
+          else
+            # CI never pulls these images. Use stubs only while pins are unset.
+            for component in backend frontend; do
+              tag=$(uv run --no-project --with pyyaml python -c \
+                'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["images"][sys.argv[2]]["tag"])' \
+                "$chart/$OVERLAY/values.yaml" "$component")
+              if [[ -z "$tag" ]]; then
+                args+=(--set-string "images.$component.tag=ci-placeholder")
+              fi
+            done
+          fi
+          helm lint "$chart" "${args[@]}"
+          rendered=$(mktemp)
+          trap 'rm -f "$rendered"' EXIT
+          helm template simboard "$chart" "${args[@]}" > "$rendered"
+          uv run --no-project --with pyyaml python - "$rendered" <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+
+          import yaml
+
+          documents = list(yaml.safe_load_all(Path(sys.argv[1]).read_text()))
+          resources = {(doc["kind"], doc["metadata"]["name"]): doc for doc in documents}
+          assert resources, "No manifests rendered"
+          for (kind, name), doc in resources.items():
+              assert doc["metadata"]["namespace"] == os.environ["NAMESPACE"], (kind, name)
+              assert kind not in {"Secret", "PersistentVolumeClaim"}, (kind, name)
+
+          cronjobs = {
+              "nersc-staging-ingestor": "nersc-staging-ingestor-env",
+              "nersc-archive-ingestor": "nersc-archive-ingestor-env",
+              "nersc-diagnostics-scanner": "nersc-diagnostics-scanner-env",
+          }
+          assert {name for kind, name in resources if kind == "CronJob"} == cronjobs.keys()
+
+          def check_env(container, secret):
+              assert container["envFrom"] == [{"secretRef": {"name": secret, "optional": False}}]
+
+          def check_registry(pod):
+              assert pod["imagePullSecrets"] == [{"name": "registry-nersc"}]
+
+          for name, secret in cronjobs.items():
+              cron = resources["CronJob", name]["spec"]
+              assert cron["suspend"] is True, name
+              pod = cron["jobTemplate"]["spec"]["template"]["spec"]
+              check_env(pod["containers"][0], secret)
+              check_registry(pod)
+
+          backend = resources["Deployment", "backend"]["spec"]["template"]["spec"]
+          check_env(backend["containers"][0], "simboard-backend-env")
+          check_env(backend["initContainers"][0], "simboard-backend-env")
+          check_registry(backend)
+          check_registry(resources["Deployment", "frontend"]["spec"]["template"]["spec"])
+          db = resources["Deployment", "db"]["spec"]["template"]["spec"]
+          check_env(db["containers"][0], "simboard-db")
+          assert [volume["persistentVolumeClaim"]["claimName"] for volume in db["volumes"]
+                  if "persistentVolumeClaim" in volume] == [os.environ["CLAIM"]]
+          ingress = resources["Ingress", "lb"]["spec"]
+          assert [entry["secretName"] for entry in ingress["tls"]] == ["simboard-tls-cert"]
+          PY

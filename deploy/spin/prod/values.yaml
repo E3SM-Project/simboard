@@ -1,0 +1,25 @@
+images:
+  # Required until verified production release tags can be pinned here.
+  # Supply only published release tags in the private operator override.
+  backend:
+    tag: ""
+  frontend:
+    tag: ""
+
+ingress:
+  frontendHost: simboard.e3sm.org
+  backendHost: simboard-api.e3sm.org
+  # Supply lb.<approved-namespace>.production.svc.spin.nersc.org at deploy time.
+
+cronJobs:
+  suspend: true
+
+existingDbClaim: db-simboard-prod-pvc
+existingSecrets:
+  registry: registry-nersc
+  backend: simboard-backend-env
+  db: simboard-db
+  tls: simboard-tls-cert
+  stagingIngestor: nersc-staging-ingestor-env
+  archiveIngestor: nersc-archive-ingestor-env
+  diagnosticsScanner: nersc-diagnostics-scanner-env
