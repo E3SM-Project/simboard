@@ -13,6 +13,7 @@ import {
   CaseConfigurationDetails,
   CaseConfigurationSummary,
 } from '../../src/features/catalog/components/CaseConfiguration';
+import { CaseQuickLook } from '../../src/features/diagnostics/components/CaseQuickLook';
 import {
   DiagnosticsResourceLink,
   DiagnosticsRunsCard,
@@ -141,6 +142,7 @@ function FixtureCasePage() {
     <CaseDetailsPage
       renderDiagnostics={(options) => <DiagnosticsRunsCard {...options} />}
       renderDiagnosticsResource={(options) => <DiagnosticsResourceLink {...options} />}
+      renderQuickLook={({ caseId }) => <CaseQuickLook caseId={caseId} />}
       selectedCaseExecutionIdsByCase={selectedIds}
       setSelectedCaseExecutionIdsForCase={(caseId, ids) => setSelectedIds({ [caseId]: ids })}
       renderCompareSection={({ caseId, onClose }) => (
@@ -198,6 +200,7 @@ async function run() {
     await checkHomepage();
     await checkCasesFilters();
     await checkSectionLoading();
+    await checkQuickLook();
   }
   for (const role of ['anonymous', 'editor', 'loading-admin', 'admin']) {
     const user =
@@ -235,6 +238,11 @@ async function run() {
     check(
       !requests.some((url) => url.includes('/diagnostics/runs')),
       'Cases without diagnostic links do not request diagnostics discovery',
+    );
+    check(
+      !requests.some((url) => url.includes('/diagnostics/highlights')) &&
+        !document.querySelector('[data-case-quick-look]'),
+      'Cases without diagnostic links have no quick look',
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -2393,6 +2401,196 @@ async function checkSectionLoading() {
     client.removeQueries({
       queryKey: catalogQueryKeys.cases.readableDetail('chrysalis', 'test.user', 'loading.case'),
     });
+    requests.length = 0;
+  }
+}
+
+async function checkQuickLook() {
+  const originalAdapter = api.defaults.adapter;
+  const card = () => document.querySelector<HTMLElement>('[data-case-quick-look]');
+  const inCard = (selector: string, text: string) =>
+    [...(card()?.querySelectorAll<HTMLElement>(selector) ?? [])].find((element) =>
+      element.textContent?.includes(text),
+    );
+  const diagnosticsCase = (name: string) => ({
+    ...record,
+    id: name,
+    name,
+    links: [
+      {
+        id: `${name}-link`,
+        kind: 'diagnostic',
+        label: 'Diagnostics',
+        url: 'https://example.test/diagnostics/',
+      },
+    ],
+  });
+  const panel = { left: 0, top: 0, width: 100, height: 50 };
+  const highlights = {
+    caseId: 'quick-look.case',
+    run: {
+      tool: 'e3sm_diags',
+      url: 'https://example.test/diagnostics/e3sm_diags/atm_monthly_180x360_aave/model_vs_obs_1985-2014/viewer/',
+      subsection: 'atm_monthly_180x360_aave',
+      comparison: 'model_vs_obs',
+      startYear: 1985,
+      endYear: 2014,
+      tsStartYear: null,
+      tsEndYear: null,
+    },
+    imageBaseUrl: `${location.origin}/logos/`,
+    imageWidth: 100,
+    panels: { test: panel, ref: panel, diff: panel },
+    plots: [
+      {
+        key: 'lat_lon/GPCP_v3.2/PRECT-ANN-global',
+        title: 'Precipitation',
+        path: 'simboard-logo.png',
+        variable: 'PRECT',
+        reference: 'GPCP_v3.2',
+        season: 'ANN',
+        region: 'global',
+        composite: true,
+      },
+      {
+        key: 'cmip6/historical',
+        title: 'CMIP6 historical comparison',
+        path: 'unpublished.png',
+        variable: null,
+        reference: 'CMIP6 historical',
+        season: null,
+        region: null,
+        composite: false,
+      },
+    ],
+    partial: false,
+    error: null,
+  };
+  let caseRecord = diagnosticsCase('quick-look.case');
+  let failRead = () => {};
+  let answer = (): Promise<unknown> =>
+    new Promise((_, reject) => {
+      failRead = () => reject(new Error('Request failed'));
+    });
+  api.defaults.adapter = async (config) => {
+    const url = config.url ?? '';
+    const reply = (data: unknown) => ({ config, status: 200, statusText: 'OK', headers: {}, data });
+    if (url === '/cases/resolve') return reply(caseRecord);
+    if (url.endsWith('/diagnostics/runs'))
+      return reply({ caseId: caseRecord.id, caseName: caseRecord.name, sources: [] });
+    if (url.endsWith('/diagnostics/highlights')) return reply(await answer());
+    return originalAdapter!(config);
+  };
+  const open = () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <AuthContext.Provider
+          value={{
+            user: null,
+            loading: false,
+            isAuthenticated: false,
+            loginWithGithub: () => {},
+            logout: async () => {},
+            refreshUser: async () => true,
+          }}
+        >
+          <MemoryRouter
+            key={caseRecord.name}
+            initialEntries={[`/cases/chrysalis/test.user/${caseRecord.name}`]}
+          >
+            <Routes>
+              <Route path="/cases/:machine/:hpcUsername/:caseName" element={<FixtureCasePage />} />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+
+  try {
+    open();
+    await waitFor(
+      () => inCard('[role="status"]', 'Reading the diagnostics archive'),
+      'quick look loader',
+    );
+    const metadata = document.querySelector('[data-case-metadata]')!;
+    const notes = [...document.querySelectorAll('h2')].find(
+      (heading) => heading.textContent === 'Case Notes',
+    )!;
+    check(
+      metadata.compareDocumentPosition(card()!) & Node.DOCUMENT_POSITION_FOLLOWING &&
+        card()!.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING,
+      'Quick look sits between Case Metadata and Case Notes',
+    );
+    check(
+      document.querySelector('h1')?.textContent === caseRecord.name,
+      'Case page renders while the quick look loads',
+    );
+
+    failRead();
+    await waitFor(() => inCard('[role="alert"]', 'could not be read'), 'quick look error');
+    answer = async () => highlights;
+    inCard('[role="alert"] button', 'Try again')!.click();
+    await waitFor(() => card()?.querySelectorAll('[role="tab"]').length === 2, 'quick look tabs');
+    check(!inCard('[role="alert"]', ''), 'A successful retry clears the quick look error');
+    check(
+      inCard('p', 'model vs observations') && inCard('p', '1985–2014'),
+      'Quick look names the run its plots come from',
+    );
+    check(
+      !card()!.querySelector('a[href$="/viewer/"]'),
+      'Quick look does not link out to the E3SM Diags viewer',
+    );
+    check(
+      [...card()!.querySelectorAll('figcaption')]
+        .map((caption) => caption.textContent)
+        .join('|') === 'Model|Reference · GPCP_v3.2|Model − reference',
+      'A composite plot is cut into its three panels',
+    );
+    await waitFor(
+      () => [...card()!.querySelectorAll('img')].every((image) => image.naturalWidth > 0),
+      'quick look images',
+    );
+    check(
+      card()!.scrollWidth <= card()!.clientWidth &&
+        document.documentElement.scrollWidth <= window.innerWidth,
+      'Quick look fits the viewport',
+    );
+
+    card()!
+      .querySelectorAll('[role="tab"]')[1]
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    await waitFor(
+      () => inCard('[role="status"]', 'Published image unavailable'),
+      'missing quick look image',
+    );
+    check(
+      card()!.querySelectorAll('figure').length === 1 && !card()!.querySelector('figcaption'),
+      'A summary figure is shown whole',
+    );
+
+    caseRecord = diagnosticsCase('quick-look-empty.case');
+    answer = async () => ({
+      ...highlights,
+      caseId: caseRecord.id,
+      run: null,
+      imageBaseUrl: null,
+      plots: [],
+    });
+    open();
+    await waitFor(() => card()?.querySelector('[data-quick-look-empty]'), 'empty quick look');
+    check(
+      !card()!.querySelector('[role="tab"], [role="alert"], [role="status"]'),
+      'A case without headline plots shows neither plots nor an error',
+    );
+    check(inCard('a', 'All diagnostics'), 'An empty quick look still links to all diagnostics');
+  } finally {
+    api.defaults.adapter = originalAdapter;
+    client.removeQueries({ queryKey: ['diagnostics'] });
+    for (const name of ['quick-look.case', 'quick-look-empty.case']) {
+      client.removeQueries({
+        queryKey: catalogQueryKeys.cases.readableDetail('chrysalis', 'test.user', name),
+      });
+    }
     requests.length = 0;
   }
 }

@@ -1,5 +1,7 @@
 """Finding a case's diagnostics runs from the archive's directory listings."""
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -157,6 +159,29 @@ class TestDiscoverRuns:
             for root in (ROOT, ROOT, ROOT + "bad", ROOT + "bad"):
                 discovery.discover_runs_cached(root)
         assert len(calls) == 3
+
+    def test_concurrent_callers_share_one_walk_of_the_archive(self):
+        calls = []
+        release = threading.Event()
+
+        def fake(root, fetch):
+            calls.append(root)
+            release.wait(timeout=5)
+            return discovery.Discovery(root, ())
+
+        with (
+            patch.object(discovery, "discover_runs", fake),
+            patch.object(discovery, "with_http_fetcher", lambda read: read(None)),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            first = pool.submit(discovery.discover_runs_cached, ROOT)
+            second = pool.submit(discovery.discover_runs_cached, ROOT)
+            # Release only once the second caller is waiting on the first.
+            while not discovery._in_flight.waiting(ROOT):
+                threading.Event().wait(0.001)
+            release.set()
+            assert first.result(timeout=5) is second.result(timeout=5)
+        assert calls == [ROOT]
 
 
 def _case(db: Session, links: list[tuple[ExternalLinkKind, str]]) -> Case:

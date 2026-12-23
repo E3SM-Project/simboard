@@ -5,6 +5,7 @@ import { AuthCallback } from '@/auth/AuthCallback';
 import { ProtectedRoute } from '@/auth/ProtectedRoute';
 import { aboutRoutes } from '@/features/about/routes';
 import { catalogRoutes } from '@/features/catalog/routes';
+import { CaseQuickLook } from '@/features/diagnostics/components/CaseQuickLook';
 import {
   DiagnosticsResourceLink,
   DiagnosticsRunsCard,
@@ -39,6 +40,7 @@ export const AppRoutes = (props: RoutesProps) => {
         />
       ),
       renderDiagnosticsResource: (options) => <DiagnosticsResourceLink {...options} />,
+      renderCaseQuickLook: ({ caseId }) => <CaseQuickLook key={caseId} caseId={caseId} />,
     }),
     ...diagnosticsRoutes(),
 

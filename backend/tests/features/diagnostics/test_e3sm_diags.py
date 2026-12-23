@@ -85,6 +85,16 @@ def test_annual_cycle_and_unparsed_names_keep_a_stable_key():
     assert qbo and qbo.key == "qbo/QBO-ERA-Interim/qbo_diags.png"
 
 
+def test_reference_directory_with_a_slash_is_read():
+    path = "lat_lon/Cloud SSM/I/SSMI-TGCLDLWP_OCN-ANN-global.png"
+    plot = plot_from_path("lat_lon", path)
+    assert plot and plot.path == path
+    assert plot.key == "lat_lon/Cloud SSM/I/TGCLDLWP_OCN-ANN-global"
+    assert plot.group == "lat_lon/Cloud SSM/I/TGCLDLWP_OCN"
+    assert (plot.title, plot.reference) == ("TGCLDLWP_OCN", "Cloud SSM/I")
+    assert plot_from_path("lat_lon", "lat_lon/A/B/too-deep.png") is None
+
+
 def test_viewer_index_lists_sets_with_titles():
     sets = parse_viewer_index(fixture("viewer_index"))
     assert sets["lat_lon"] == "Latitude-Longitude contour maps"
@@ -121,6 +131,46 @@ def test_set_page_decodes_and_skips_what_does_not_belong():
     assert [p.path for p in parse_set_page(html, "lat_lon")] == [
         "lat_lon/Cloud Calipso/CALIPSOCOSP-CLDHGH_CAL-ANN-global.png"
     ]
+
+
+def test_set_page_keeps_two_references_in_one_directory_apart():
+    html = """
+    <a data-preview="../../lat_lon/AOD_550/MACv2-AODVIS-ANN-global.png">a</a>
+    <a data-preview="../../lat_lon/AOD_550/MACv2-AODVIS-DJF-global.png">b</a>
+    <a data-preview="../../lat_lon/AOD_550/MERRA2_Aerosols-AODVIS-ANN-global.png">c</a>
+    <a data-preview="../../lat_lon/GPCP_v3.2/GPCP_v3.2-PRECT-ANN-global.png">d</a>
+    """
+    plots = parse_set_page(html, "lat_lon")
+
+    assert [(p.key, p.group, p.reference) for p in plots] == [
+        (
+            "lat_lon/AOD_550/MACv2-AODVIS-ANN-global",
+            "lat_lon/AOD_550/MACv2-AODVIS",
+            "MACv2",
+        ),
+        # Not shared itself, but in the same row as a plot that is.
+        (
+            "lat_lon/AOD_550/MACv2-AODVIS-DJF-global",
+            "lat_lon/AOD_550/MACv2-AODVIS",
+            "MACv2",
+        ),
+        (
+            "lat_lon/AOD_550/MERRA2_Aerosols-AODVIS-ANN-global",
+            "lat_lon/AOD_550/MERRA2_Aerosols-AODVIS",
+            "MERRA2_Aerosols",
+        ),
+        ("lat_lon/GPCP_v3.2/PRECT-ANN-global", "lat_lon/GPCP_v3.2/PRECT", "GPCP_v3.2"),
+    ]
+    assert {p.title for p in plots[:3]} == {"AODVIS"}
+
+
+def test_set_page_names_a_lone_reference_by_its_directory():
+    html = '<a data-preview="../../lat_lon/AOD_550/MACv2-AODVIS-ANN-global.png">a</a>'
+    (plot,) = parse_set_page(html, "lat_lon")
+    assert (plot.key, plot.reference) == (
+        "lat_lon/AOD_550/AODVIS-ANN-global",
+        "AOD_550",
+    )
 
 
 @pytest.mark.parametrize(

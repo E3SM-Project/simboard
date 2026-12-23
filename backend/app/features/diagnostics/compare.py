@@ -8,7 +8,8 @@ case names, years and model-vs-model reference cases.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, replace
 
 from app.features.diagnostics import e3sm_diags
 from app.features.diagnostics.plots import Catalog, Plot, PlotSet
@@ -57,6 +58,35 @@ def shared_sets(catalogs: list[Catalog]) -> list[SharedSet]:
             )
             shared.append(SharedSet(plot_set.name, plot_set.title, plots, missing))
     return shared
+
+
+def aligned(catalogs: list[Catalog]) -> list[Catalog]:
+    """The catalogs with plots named alike, ready for ``shared_sets``.
+
+    E3SM Diags plots are named by reference only in a run where two references
+    share a directory (see ``e3sm_diags.parse_set_page``). A run that
+    published just one of them is renamed here to match, so that reference
+    still lines up.
+    """
+    readable = [c for c in catalogs if c.error is None]
+    seen = Counter((s.name, p.key) for c in readable for s in c.sets for p in s.plots)
+
+    def named(set_name: str, plot: Plot) -> Plot:
+        if seen[set_name, plot.key] == len(readable):
+            return plot
+        other = e3sm_diags.plot_from_path(set_name, plot.path, by_reference=True)
+        return other if other and (set_name, other.key) in seen else plot
+
+    def renamed(plot_set: PlotSet) -> PlotSet:
+        plots = tuple(named(plot_set.name, plot) for plot in plot_set.plots)
+        return replace(plot_set, plots=plots)
+
+    return [
+        replace(c, sets=tuple(renamed(s) for s in c.sets))
+        if c.tool == "e3sm_diags" and c.error is None
+        else c
+        for c in catalogs
+    ]
 
 
 def group_plots(plots: tuple[Plot, ...]) -> list[Group]:

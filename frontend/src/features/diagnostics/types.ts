@@ -85,3 +85,29 @@ export interface CompareOut {
 }
 
 export type PanelView = 'test' | 'ref' | 'diff';
+
+/** One plot of a case's quick look. */
+export interface HighlightOut {
+  key: string;
+  title: string;
+  /** Relative to ``imageBaseUrl``. */
+  path: string;
+  variable: string | null;
+  reference: string | null;
+  season: string | null;
+  region: string | null;
+  /** A test/reference/difference stack; false for a single summary figure. */
+  composite: boolean;
+}
+
+export interface CaseHighlightsOut {
+  caseId: string;
+  /** The run the plots come from; null when the case has none to show. */
+  run: DiagnosticsRunOut | null;
+  imageBaseUrl: string | null;
+  imageWidth: number | null;
+  panels: Partial<Record<PanelView, PanelOut>>;
+  plots: HighlightOut[];
+  partial: boolean;
+  error: string | null;
+}

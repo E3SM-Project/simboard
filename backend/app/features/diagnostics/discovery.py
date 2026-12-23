@@ -21,6 +21,7 @@ from app.core.config import settings
 from app.features.diagnostics.archive import (
     Budget,
     Fetcher,
+    SingleFlight,
     TTLCache,
     is_allowed_url,
     with_http_fetcher,
@@ -162,10 +163,21 @@ def discover_runs(
 
 
 _cache: TTLCache[Discovery] = TTLCache()
+_in_flight: SingleFlight[Discovery] = SingleFlight()
 
 
 def discover_runs_cached(root_url: str) -> Discovery:
-    """``discover_runs`` over HTTP; complete, error-free results are cached."""
+    """``discover_runs`` over HTTP; complete, error-free results are cached.
+
+    A case page asks for its runs and its quick look at once. Both need this
+    listing, so the archive is walked once and both share the result.
+    """
+    if cached := _cache.get(root_url):
+        return cached
+    return _in_flight.run(root_url, lambda: _discover_and_cache(root_url))
+
+
+def _discover_and_cache(root_url: str) -> Discovery:
     if cached := _cache.get(root_url):
         return cached
     result = with_http_fetcher(lambda fetch: discover_runs(root_url, fetch))

@@ -11,9 +11,15 @@ from app.features.diagnostics import compare
 from app.features.diagnostics.catalog import read_catalog_cached
 from app.features.diagnostics.discovery import discover_runs_cached
 from app.features.diagnostics.e3sm_diags import IMAGE_WIDTH
+from app.features.diagnostics.highlights import (
+    HEADLINE_SET,
+    default_run,
+    read_highlights_cached,
+)
 from app.features.diagnostics.plots import Catalog, Plot
 from app.features.diagnostics.schemas import (
     CaseDiagnosticsOut,
+    CaseHighlightsOut,
     ComparedPlotOut,
     CompareOut,
     CompareRequest,
@@ -38,15 +44,7 @@ def get_case_diagnostics_runs(
     runs beneath it are read from the archive's directory listings. A root
     that cannot be read is reported with an ``error`` rather than failing.
     """
-    case = (
-        db.query(Case)
-        .options(selectinload(Case.links))
-        .filter(Case.id == case_id)
-        .one_or_none()
-    )
-    if case is None:
-        raise HTTPException(status_code=404, detail="Case not found")
-
+    case = _case(db, case_id)
     sources = []
     for link in case.links:
         if link.kind != ExternalLinkKind.DIAGNOSTIC:
@@ -59,6 +57,51 @@ def get_case_diagnostics_runs(
         )
 
     return CaseDiagnosticsOut(case_id=case.id, case_name=case.name, sources=sources)
+
+
+@router.get("/cases/{case_id}/diagnostics/highlights", response_model=CaseHighlightsOut)
+def get_case_diagnostics_highlights(
+    case_id: UUID, db: Session = Depends(get_database_session)
+) -> CaseHighlightsOut:
+    """A quick look at a case: a few headline plots from one E3SM Diags run.
+
+    The run is chosen by ``highlights.default_run``. ``run`` is null when the
+    case has no E3SM Diags run; ``error`` says the archive could not be read.
+    ``partial`` says the archive or the run's pages were read only in part.
+    """
+    case = _case(db, case_id)
+    runs = []
+    unread = False
+    for link in case.links:
+        if link.kind != ExternalLinkKind.DIAGNOSTIC:
+            continue
+        found = discover_runs_cached(link.url)
+        runs.extend(found.runs)
+        unread = unread or found.partial or found.error == "archive_unavailable"
+
+    run = default_run(runs)
+    if run is None:
+        return CaseHighlightsOut(
+            case_id=case.id, error="archive_unavailable" if unread else None
+        )
+
+    quick_look = read_highlights_cached(run.url, case.name)
+    return CaseHighlightsOut.model_validate(
+        {
+            "case_id": case.id,
+            "run": run,
+            "image_base_url": quick_look.image_base_url,
+            "image_width": IMAGE_WIDTH,
+            "panels": {
+                view: box._asdict()
+                for view, box in compare.panels(run.tool, HEADLINE_SET).items()
+            },
+            "plots": list(quick_look.plots),
+            # An archive read in part may hold a better run than the one picked.
+            "partial": quick_look.partial or unread,
+            "error": quick_look.error,
+        }
+    )
 
 
 @router.post("/diagnostics/compare", response_model=CompareOut)
@@ -76,6 +119,7 @@ def compare_runs(payload: CompareRequest):
             pool.map(lambda run: read_catalog_cached(run.url, run.label), payload.runs)
         )
 
+    catalogs = compare.aligned(catalogs)
     shared = compare.shared_sets(catalogs)
     active = next(
         (s for s in shared if s.name == payload.set), shared[0] if shared else None
@@ -96,6 +140,18 @@ def compare_runs(payload: CompareRequest):
         set=_detail(active, catalogs) if active else None,
         details=[_detail(s, catalogs) for s in shared] if payload.all_sets else None,
     )
+
+
+def _case(db: Session, case_id: UUID) -> Case:
+    case = (
+        db.query(Case)
+        .options(selectinload(Case.links))
+        .filter(Case.id == case_id)
+        .one_or_none()
+    )
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    return case
 
 
 def _summary(shared: compare.SharedSet) -> SetSummaryOut:
