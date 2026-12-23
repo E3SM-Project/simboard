@@ -32,8 +32,7 @@ def summarize_case_executions(executions: list[Execution]) -> dict:
     """Return case-wide and per-hash aggregates from the full relationship."""
     grouped: dict[str, list[Execution]] = {}
     for execution in executions:
-        key = execution.case_hash or f"missing:{execution.id}"
-        grouped.setdefault(key, []).append(execution)
+        grouped.setdefault(execution.case_hash, []).append(execution)
 
     groups = []
     for key, members in sorted(grouped.items()):
@@ -41,7 +40,7 @@ def summarize_case_executions(executions: list[Execution]) -> dict:
         groups.append(
             CaseHashConfigurationOut(
                 key=key,
-                case_hash=ordered[0].case_hash or None,
+                case_hash=key,
                 execution_ids=[execution.execution_id for execution in ordered],
                 configuration={
                     field: _summarize_field(ordered, field)

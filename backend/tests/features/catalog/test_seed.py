@@ -103,6 +103,7 @@ class TestSeedExecution:
                 "machineId": str(machine.id),
                 "hpcUsername": "override-me",
                 "executionId": "1081156.251218-200923",
+                "caseHash": "test-case-hash",
                 "compsetLongName": "AQUAPLANET",
                 "compsetAlias": "QPC4",
                 "gridAlias": "f19_f19",
@@ -230,6 +231,7 @@ class TestRollbackSeed:
             execution_entry={
                 "machine": {"name": machine.name},
                 "executionId": "rollback-seeded-execution",
+                "caseHash": "test-case-hash",
                 "compsetLongName": "AQUAPLANET",
                 "compsetAlias": "QPC4",
                 "gridAlias": "f19_f19",

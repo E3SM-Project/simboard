@@ -147,6 +147,7 @@ def _create_matching_execution(
     )
 
     execution = Execution(
+        case_hash="test-case-hash",
         case_id=case.id,
         execution_id=execution_id,
         compset_long_name="AQUAPLANET",
@@ -206,6 +207,7 @@ def _create_execution_record(
     execution_status: ExecutionStatus = ExecutionStatus.CREATED,
 ) -> Execution:
     execution = Execution(
+        case_hash="test-case-hash",
         case_id=case.id,
         execution_id=execution_id,
         description=description,

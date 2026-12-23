@@ -79,12 +79,12 @@ def test_execution_terminology_migration_preserves_schema_data_and_behavior() ->
                 text(
                     """
                     INSERT INTO simulations (
-                        id, case_id, execution_id, compset, compset_alias,
+                        id, case_id, execution_id, case_hash, compset, compset_alias,
                         grid_name, grid_resolution, simulation_type, status,
                         initialization_type, simulation_start_date, created_by,
                         last_updated_by, ingestion_id, extra
                     ) VALUES (
-                        :id, :case_id, 'migration-execution', 'AQUAPLANET',
+                        :id, :case_id, 'migration-execution', 'test-case-hash', 'AQUAPLANET',
                         'QPC4', 'f19_f19', '1.9x2.5', 'experimental', 'created',
                         'startup', DATE '2023-01-01', :user_id,
                         :user_id, :ingestion_id, '{}'::jsonb
@@ -121,7 +121,8 @@ def test_execution_terminology_migration_preserves_schema_data_and_behavior() ->
                 {"id": link_id, "simulation_id": execution_id},
             )
 
-        command.upgrade(alembic_config, "head")
+        command.upgrade(alembic_config, "20261116_000000")
+        _assert_case_hash_migration(alembic_config, execution_id)
 
         inspector = inspect(engine)
         assert "executions" in inspector.get_table_names()
@@ -262,3 +263,25 @@ def test_execution_terminology_migration_preserves_schema_data_and_behavior() ->
                 {"id": user_id},
             )
         command.upgrade(alembic_config, "head")
+
+
+def _assert_case_hash_migration(config: Config, execution_id) -> None:
+    update = text("UPDATE executions SET case_hash = :hash WHERE id = :id")
+    for invalid in (None, " \t"):
+        with engine.begin() as connection:
+            connection.execute(update, {"id": execution_id, "hash": invalid})
+        with pytest.raises(RuntimeError, match="resolve null or blank CASE_HASH"):
+            command.upgrade(config, "head")
+
+    with engine.begin() as connection:
+        connection.execute(update, {"id": execution_id, "hash": "test-case-hash"})
+    command.upgrade(config, "head")
+    for invalid in (None, " \t"):
+        with pytest.raises(IntegrityError), engine.begin() as connection:
+            connection.execute(update, {"id": execution_id, "hash": invalid})
+
+    command.downgrade(config, "20261116_000000")
+    with engine.begin() as connection:
+        connection.execute(update, {"id": execution_id, "hash": None})
+        connection.execute(update, {"id": execution_id, "hash": "test-case-hash"})
+    command.upgrade(config, "head")

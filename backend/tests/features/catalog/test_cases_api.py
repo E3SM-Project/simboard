@@ -1261,6 +1261,7 @@ class TestUpdateCase:
         executions = []
         for execution_id in ["group-patch-1", "group-patch-2"]:
             execution = Execution(
+                case_hash="test-case-hash",
                 case_id=case.id,
                 execution_id=execution_id,
                 compset_long_name="AQUAPLANET",
@@ -1323,6 +1324,7 @@ class TestUpdateCase:
         assert change["reason"] == "Correct grouping"
 
         parsed_execution = ParsedExecution(
+            case_hash="test-case-hash",
             execution_dir="/archive/group-patch-3",
             execution_id="group-patch-3",
             case_name=case.name,
@@ -1381,6 +1383,7 @@ class TestUpdateCase:
         assert change["newValue"] is None
 
         parsed_execution = ParsedExecution(
+            case_hash="test-case-hash",
             execution_dir="/archive/group-clear-new",
             execution_id="group-clear-new",
             case_name=case.name,
@@ -2124,6 +2127,7 @@ class TestUpdateCase:
         payload = {
             "caseId": str(case.id),
             "executionId": "1081156.251218-200923",
+            "caseHash": "test-case-hash",
             "compsetLongName": "AQUAPLANET",
             "compsetAlias": "QPC4",
             "gridAlias": "f19_f19",
@@ -2155,6 +2159,7 @@ class TestUpdateCase:
         payload = {
             "caseId": str(case.id),
             "executionId": "1081156.251218-200924",
+            "caseHash": "test-case-hash",
             "compsetLongName": "AQUAPLANET",
             "compsetAlias": "QPC4",
             "gridAlias": "f19_f19",
@@ -2182,6 +2187,7 @@ class TestUpdateCase:
 
         payload = {
             "executionId": "1081156.251218-200923",
+            "caseHash": "test-case-hash",
             "compsetLongName": "AQUAPLANET",
             "compsetAlias": "QPC4",
             "gridAlias": "f19_f19",
@@ -2217,6 +2223,7 @@ class TestUpdateCase:
         payload = {
             "caseId": str(case.id),
             "executionId": "1081156.251218-200923",
+            "caseHash": "test-case-hash",
             "compsetLongName": "AQUAPLANET",
             "compsetAlias": "QPC4",
             "gridAlias": "f19_f19",
@@ -2244,6 +2251,7 @@ class TestUpdateCase:
             {
                 "caseId": str(case_id),
                 "executionId": "reload-missing-exec-1",
+                "caseHash": "test-case-hash",
                 "compsetLongName": "AQUAPLANET",
                 "compsetAlias": "QPC4",
                 "gridAlias": "f19_f19",

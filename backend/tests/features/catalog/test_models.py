@@ -145,6 +145,7 @@ def _create_execution(
     execution_id: str,
 ) -> Execution:
     execution = Execution(
+        case_hash="test-case-hash",
         case_id=case_id,
         execution_id=execution_id,
         compset_long_name="AQUAPLANET",

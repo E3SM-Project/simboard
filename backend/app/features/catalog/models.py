@@ -107,6 +107,7 @@ class Execution(Base, IDMixin, TimestampMixin):
             "compute_type IS NULL OR compute_type IN ('cpu', 'gpu')",
             name="compute_type",
         ),
+        CheckConstraint("case_hash ~ '[^[:space:]]'", name="case_hash_nonblank"),
     )
 
     # Configuration
@@ -118,7 +119,7 @@ class Execution(Base, IDMixin, TimestampMixin):
         nullable=False,
     )
     execution_id: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    case_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    case_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     compset_long_name: Mapped[str] = mapped_column(Text)
     compset_alias: Mapped[str | None] = mapped_column(Text, nullable=True)
