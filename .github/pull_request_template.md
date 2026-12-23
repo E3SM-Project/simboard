@@ -1,4 +1,5 @@
-<!-- PR title: copy the title of the issue this PR closes.
+<!-- PR title: copy the title of the issue this PR closes. If it only partly covers an issue,
+     write your own title and use "Related to #" instead of "Closes #".
      Keep it short. Delete optional sections that don't apply. -->
 
 ## Overview

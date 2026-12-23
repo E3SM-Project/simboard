@@ -124,7 +124,7 @@ docker compose -f docker-compose.local.yml up --build
 - Delete unused optional sections and template comments.
 - Report only checks that actually ran, and say what was not tested.
 - Use `Closes #<number>` only if the PR fully resolves the issue, one line per issue. Otherwise use `Related to #<number>`.
-- If there is no issue, write a short descriptive title and omit the `Closes` line.
+- If the PR only partly covers an issue, or there is no issue, write a short descriptive title of its own. Omit the `Closes` line.
 
 ---
 
