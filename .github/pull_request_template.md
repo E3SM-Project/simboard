@@ -1,21 +1,25 @@
-## Description
-<!--
-  Summarize the change, motivation, and any dependencies.
--->
+<!-- PR title: copy the title of the issue this PR closes.
+     Keep it short. Delete optional sections that don't apply. -->
 
-- Closes #<ISSUE_NUMBER_HERE>
+## Overview
+<!-- 2-4 plain sentences: the problem, what this PR does about it, and why this approach. -->
 
-## Checklist
+Closes #
 
-- [ ] Code follows project style guidelines
-- [ ] Self-reviewed code
-- [ ] No new warnings
-- [ ] Tests added or updated (if needed)
-- [ ] All tests pass (locally and CI/CD)
-- [ ] Documentation/comments updated (if needed)
-- [ ] Breaking change noted (if applicable)
+## Changes
+<!-- Group by feature or area. One short bullet per change, describing its effect. -->
 
-## Deployment Notes (if any)
-<!--
-  Add any special deployment or migration steps here.
--->
+**Area name**
+-
+
+## Testing
+<!-- Checks you ran and their results, steps to verify by hand, and anything not tested. -->
+
+## Screenshots
+<!-- Optional: before and after, for visible UI changes. -->
+
+## Breaking changes and deployment
+<!-- Optional: API or behavior breaks, migrations, new settings, rollout or rollback steps. -->
+
+## Reviewer focus
+<!-- Optional: risks, trade-offs, or where you want a close look. -->

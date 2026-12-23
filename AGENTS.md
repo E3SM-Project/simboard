@@ -115,6 +115,19 @@ docker compose -f docker-compose.local.yml up --build
 
 ---
 
+## Pull Requests
+
+- Use `.github/pull_request_template.md` for every PR description. `gh pr create --body` and API calls skip the template, so read the file and fill it in.
+- Title the PR with the exact title of the issue it closes, including any prefix such as `[Refactor]:`. If it closes several, use the primary issue's title.
+- Write for a human reviewer: plain language and brevity. No file-by-file narration or pasted logs.
+- Group changes by feature or affected area.
+- Delete unused optional sections and template comments.
+- Report only checks that actually ran, and say what was not tested.
+- Use `Closes #<number>` only if the PR fully resolves the issue, one line per issue. Otherwise use `Related to #<number>`.
+- If there is no issue, write a short descriptive title and omit the `Closes` line.
+
+---
+
 ## Dependency Policy
 
 - Backend dependencies are declared in `backend/pyproject.toml` and locked in `backend/uv.lock`.
